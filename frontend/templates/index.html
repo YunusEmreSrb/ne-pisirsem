@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- Ana sayfa iskeleti — Sorumlu: Tarık Okur -->
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ne Pişirsem? – Tarifler</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <a href="/" class="logo">🍲 Ne Pişirsem?</a>
+    <nav>
+      <a href="/" class="active">Tarifler</a>
+      <a href="/malzemeler">Malzemeye Göre Öner</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>Bugün ne pişirsem?</h1>
+      <p>Tarifleri inceleyin, yemek adına göre arayın ya da evdeki malzemelerinizi seçerek öneri alın.</p>
+      <a href="/malzemeler" class="btn btn-primary">Malzemelerimi seç →</a>
+    </section>
+
+    <!-- Arama ve filtre alanı (recipes.js tarafından kullanılır) -->
+    <section class="toolbar">
+      <input type="search" id="search-input" placeholder="Yemek adı ara… (ör. çorba)" autocomplete="off">
+      <select id="category-filter">
+        <option value="">Tüm kategoriler</option>
+      </select>
+    </section>
+
+    <p id="result-info" class="muted"></p>
+    <section id="recipe-list" class="card-grid">
+      <p class="muted">Tarifler yükleniyor…</p>
+    </section>
+  </main>
+
+  <!-- Tarif detay penceresi -->
+  <div id="recipe-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <button class="modal-close" aria-label="Kapat">&times;</button>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <footer class="site-footer">BM201 İleri Programlama · Grup 3</footer>
+
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/recipes.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!-- Malzeme seçme ekranı iskeleti — Sorumlu: Tarık Okur -->
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ne Pişirsem? – Malzeme Seç</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <a href="/" class="logo">🍲 Ne Pişirsem?</a>
+    <nav>
+      <a href="/">Tarifler</a>
+      <a href="/malzemeler" class="active">Malzemeye Göre Öner</a>
+    </nav>
+  </header>
+
+  <main class="container two-col">
+    <!-- Sol: malzeme seçimi -->
+    <section class="panel">
+      <h2>Evde neler var?</h2>
+      <input type="search" id="ingredient-search" placeholder="Malzeme ara… (ör. domates)" autocomplete="off">
+
+      <h3 class="small-title">Seçilen malzemeler <span id="selected-count">(0)</span></h3>
+      <div id="selected-ingredients" class="chip-list">
+        <span class="muted">Henüz malzeme seçilmedi.</span>
+      </div>
+
+      <h3 class="small-title">Tüm malzemeler</h3>
+      <div id="ingredient-options" class="chip-list scroll">
+        <span class="muted">Yükleniyor…</span>
+      </div>
+
+      <div class="actions">
+        <button id="btn-clear" class="btn">Temizle</button>
+        <button id="btn-recommend" class="btn btn-primary" disabled>Tarif öner</button>
+      </div>
+    </section>
+
+    <!-- Sağ: öneri sonuçları -->
+    <section class="panel">
+      <h2>Öneriler</h2>
+      <p id="status" class="muted">Malzemelerinizi seçip “Tarif öner” butonuna basın.</p>
+      <div id="recommendations"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">BM201 İleri Programlama · Grup 3</footer>
+
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ingredients.js') }}"></script>
+</body>
+</html>
