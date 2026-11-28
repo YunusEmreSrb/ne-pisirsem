@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+.ipynb_checkpoints/
+
+# Veritabanı ve model çıktıları (her bilgisayarda yeniden üretilir)
+*.db
+ml/model/*.joblib
+
+# Büyük ham veri seti GitHub'a yüklenmez, sadece örnek veri yüklenir
+data/raw/*
+!data/raw/sample_recipes.csv
+
+# Editör / işletim sistemi
+.vscode/
+.DS_Store
+Thumbs.db
