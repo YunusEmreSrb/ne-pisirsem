@@ -1,9 +1,21 @@
-"""Ön işleme fonksiyonları için basit testler. Çalıştırma: python preprocessing/test_clean_data.py"""
+"""Ön işleme ve SQLite aktarımı için testler. Çalıştırma: python preprocessing/test_clean_data.py
+Sorumlu: Kasım Can Yıldırım
+
+Testler indirilen büyük veri setine değil, her zaman data/raw/sample_recipes.csv örnek verisine
+ve gerçek veri setinin şemasını taklit eden küçük tablolara dayanır."""
 import os
+import sqlite3
 import sys
+import tempfile
+
+import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from clean_data import malzeme_adini_temizle, malzeme_listesi_cikar, turkce_kucuk_harf
+from clean_data import (ORNEK_VERI, adimlari_duzenle, eksikleri_temizle, ekleri_birlestir,
+                        kategori_duzenle, kategori_tahmin_et, malzeme_adini_temizle,
+                        malzeme_listesi_cikar, malzemeleri_standartlastir, sutunlari_duzenle,
+                        temizle, turkce_kucuk_harf, yinelenenleri_temizle)
+from import_to_sqlite import aktar, dogrula
 
 
 def test_turkce_kucuk_harf():
@@ -15,16 +27,124 @@ def test_malzeme_adi():
     assert malzeme_adini_temizle("1 su bardağı kırmızı mercimek") == "mercimek"
     assert malzeme_adini_temizle("3 adet domatesi") == "domates"
     assert malzeme_adini_temizle("1 yemek kaşığı sıvıyağ") == "sıvı yağ"
+    assert malzeme_adini_temizle("1 su bardağı pudra şekeri") == "şeker"
+
+
+def test_veri_setindeki_zor_yazimlar():
+    # Turkish Recipe Corpus'ta görülen yazım biçimleri
+    assert malzeme_adini_temizle("1, 5 – 2 Tatlı kaşığı tuz") == "tuz"
+    assert malzeme_adini_temizle("3 büyük boy patates") == "patates"
+    assert malzeme_adini_temizle("İnce kıyılmış maydanoz avuç içi kadar") == "maydanoz"
+    assert malzeme_adini_temizle("Galeta unu veya ekmek içi (hamur yumuşak olursa)") == "galeta unu"
+    assert malzeme_adini_temizle("1/2 çay bardağı zeytinyağı") == "zeytinyağı"
+    assert malzeme_adini_temizle("Kızartmak için sıvı yağ") == "sıvı yağ"
+    assert malzeme_adini_temizle("Hamuru için: 3 su bardağı un") == "un"
+    assert malzeme_adini_temizle("1 kg tavuk kuşbaşı") == "tavuk"
+    assert malzeme_adini_temizle("Bütün ölçüler sizin yaprağınıza göre değişir") == ""   # not, malzeme değil
 
 
 def test_malzeme_listesi():
-    liste = malzeme_listesi_cikar("2 adet yumurta, 1 adet soğan, 3 adet yumurta")
-    assert liste == ["yumurta", "soğan"]          # tekrar eden malzeme bir kez
+    assert malzeme_listesi_cikar("2 adet yumurta, 1 adet soğan, 3 adet yumurta") == ["yumurta", "soğan"]
     assert malzeme_listesi_cikar(None) == []
+    assert malzeme_listesi_cikar(["Tuz, karabiber, pul biber"]) == ["tuz", "karabiber", "pul biber"]
+    assert malzeme_listesi_cikar(["tuz ve karabiber"]) == ["tuz", "karabiber"]
+
+
+def test_ekli_yazimlar_koke_cevrilir():
+    listeler = pd.Series([["patates", "un"], ["patates"], ["patatesleri", "un"]])
+    assert list(ekleri_birlestir(listeler)) == [["patates", "un"], ["patates"], ["patates", "un"]]
+
+
+def test_adimlar():
+    adimlar = ["1. Patatesleri doğrayalım.", "Yağda kızartalım.",
+               "2. Kahvaltıya Çıtır Patates 12.03.2019 14:22 tarihinde güncellendi."]
+    assert adimlari_duzenle(adimlar) == "Patatesleri doğrayalım.\nYağda kızartalım."
+
+
+def test_kategoriler():
+    assert kategori_duzenle("tatlı & pasta", "Revani") == "Tatlı"
+    assert kategori_duzenle("tavuk & kümes", "Tavuk Sote") == "Tavuk Yemekleri"
+    assert kategori_duzenle("diğer", "Sebzeli Bulgur Çorbası") == "Çorba"     # "diğer" → tahmin
+    assert kategori_tahmin_et("Kakaolu Puding") == "Tatlı"
+    assert kategori_tahmin_et("Ispanaklı Börek") == "Hamur İşi"
+    assert kategori_tahmin_et("Kekikli Tavuk") == "Tavuk Yemekleri"         # "kek" ≠ "kekik"
+    assert kategori_tahmin_et("Bilinmeyen Yemek") == "Diğer"
+
+
+def test_gercek_veri_seti_semasi():
+    """Ethosoft/Turkish-Recipe-Corpus 'structured' şemasıyla aynı sütunlar."""
+    ham = pd.DataFrame({
+        "recipe_name": ["Kahvaltıya Çıtır Patates", "Fırın Sütlaç", "Fırın Sütlaç"],
+        "ingredients": [["2 patates", "1 yemek kaşığı mısır unu", "Tuz"],
+                        ["1 litre süt", "1 su bardağı şeker", "Yarım su bardağı pirinç"],
+                        ["1 litre süt", "1 su bardağı şeker", "Yarım su bardağı pirinç"]],
+        "steps": [["Patatesleri doğrayalım.", "2. Mısır ununa bulayıp kızartalım.",
+                   "3. Kahvaltıya Çıtır Patates 01.02.2020 10:00 tarihinde güncellendi."],
+                  ["1. Pirinci haşlayın.", "2. Süt ve şekeri ekleyip fırınlayın."],
+                  ["1. Pirinci haşlayın.", "2. Süt ve şekeri ekleyip fırınlayın."]],
+        "category": ["diğer", "tatlı & pasta", "tatlı & pasta"],
+        "ingredient_count": [3, 3, 3], "step_count": [3, 2, 2],
+        "raw_ingredients": ["…", "…", "…"], "raw_steps": ["…", "…", "…"],
+    })
+    df = sutunlari_duzenle(ham)
+    assert list(df.columns) == ["name", "category", "ingredients", "instructions"]
+    assert df["ingredients"].iloc[0] == "2 patates\n1 yemek kaşığı mısır unu\nTuz"
+    assert "güncellendi" not in df["instructions"].iloc[0]
+    df = yinelenenleri_temizle(eksikleri_temizle(df))
+    assert len(df) == 2
+    assert list(df["category"]) == ["Kahvaltılık", "Tatlı"]
+    df = malzemeleri_standartlastir(df)
+    assert df["ingredients_clean"].iloc[0] == "patates|mısır unu|tuz"
+    assert df["ingredients_clean"].iloc[1] == "süt|şeker|pirinç"
+
+
+def test_temizleme_adimlari():
+    ham = pd.DataFrame({
+        "title": ["Menemen", "Menemen", "", "Tek Malzemeli", "Kek"],
+        "kategori": ["Kahvaltılık", "Kahvaltılık", "Tatlı", "Tatlı", None],
+        "ingredients": ["2 yumurta, 1 domates", "2 yumurta, 1 domates", "un, şeker", "şeker", "un, şeker, yumurta"],
+        "instructions": ["Pişirin.", "Pişirin.", "Karıştırın.", "Karıştırın.", "Fırınlayın."],
+        "url": ["a", "b", "c", "d", "e"],
+    })
+    df = sutunlari_duzenle(ham)
+    assert "url" not in df.columns
+    df = eksikleri_temizle(df)
+    assert len(df) == 4                                   # adı boş olan silindi
+    assert df[df["name"] == "Kek"]["category"].iloc[0] == "Tatlı"   # kategori tahmin edildi
+    df = yinelenenleri_temizle(df)
+    assert len(df) == 3                                   # tekrar eden Menemen silindi
+    df = malzemeleri_standartlastir(df)
+    assert len(df) == 2                                   # tek malzemeli tarif silindi
+
+
+def test_nadir_malzemeler_modelden_cikarilir():
+    df = pd.DataFrame({"name": ["a", "b", "c"], "category": ["x"] * 3,
+                       "ingredients": ["un\nşeker\nsafran", "un\nşeker", "un\nşeker"],
+                       "instructions": ["…"] * 3})
+    sonuc = malzemeleri_standartlastir(df, min_frekans=2)
+    assert "safran" not in "|".join(sonuc["ingredients_clean"])
+
+
+def test_ornek_veri_ve_sqlite_aktarimi():
+    gecici = tempfile.mkdtemp()
+    csv, db = os.path.join(gecici, "temiz.csv"), os.path.join(gecici, "test.db")
+    df = temizle(ORNEK_VERI, csv)
+    assert len(df) > 40 and df["ingredients_clean"].str.len().gt(0).all()
+    n = aktar(csv, db)
+    assert n == len(df)
+    assert dogrula(csv, db) == []
+    aktar(csv, db)                                        # ikinci kez aktarınca kayıt çoğalmamalı
+    conn = sqlite3.connect(db)
+    assert conn.execute("SELECT COUNT(*) FROM recipes").fetchone()[0] == n
+    conn.close()
 
 
 if __name__ == "__main__":
-    test_turkce_kucuk_harf()
-    test_malzeme_adi()
-    test_malzeme_listesi()
-    print("Tüm testler geçti ✔")
+    import contextlib
+    import io
+    testler = [f for ad, f in sorted(globals().items()) if ad.startswith("test_")]
+    for t in testler:
+        with contextlib.redirect_stdout(io.StringIO()):   # adımların ara çıktılarını gizle
+            t()
+        print(f"  ✔ {t.__name__}")
+    print(f"Tüm testler geçti ✔ ({len(testler)} test)")
