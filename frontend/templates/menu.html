@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{# Haftalık menü planlayıcı sayfası — Sorumlu: Tarık Okur #}
+{% block title %}Ne Pişirsem? – Haftalık Menü{% endblock %}
+
+{% block content %}
+  <section class="page-head">
+    <h1>🗓️ Haftalık Menü Planlayıcı</h1>
+    <p class="muted">Evdeki malzemelerini seç; sistem malzemeleri günler arasında ortak kullanan,
+      markete en az şey almanı gerektiren bir menü hazırlasın.</p>
+  </section>
+
+  <section class="panel menu-form">
+    <div class="menu-form-row">
+      <div class="menu-form-ing">
+        <input type="search" id="menu-ingredient" placeholder="Malzeme ara, Enter ile ekle… (ör. domates)"
+               autocomplete="off" aria-label="Malzeme ara">
+
+        <h3 class="small-title">Evdeki malzemeler <span id="menu-count">(0)</span></h3>
+        <div id="menu-selected" class="chip-list"></div>
+
+        <h3 class="small-title">Sık kullanılanlar</h3>
+        <div id="menu-popular" class="chip-list"></div>
+
+        <h3 class="small-title">Tüm malzemeler</h3>
+        <div id="menu-options" class="chip-list scroll">
+          <span class="muted">Yükleniyor…</span>
+        </div>
+      </div>
+      <div class="menu-form-opts">
+        <label class="small-title" for="menu-days">Kaç gün?</label>
+        <select id="menu-days">
+          <option value="3">3 gün</option>
+          <option value="5">5 gün</option>
+          <option value="7" selected>7 gün</option>
+          <option value="10">10 gün</option>
+          <option value="14">14 gün</option>
+        </select>
+        <label class="check">
+          <input type="checkbox" id="menu-diverse" checked> Her gün farklı türde yemek
+        </label>
+        <button id="menu-create" class="btn btn-primary" disabled>Menü oluştur</button>
+      </div>
+    </div>
+  </section>
+
+  <p id="menu-status" class="muted"></p>
+
+  <section id="menu-result" class="hidden">
+    <div id="menu-summary" class="menu-summary"></div>
+    <div id="menu-days-grid" class="menu-grid"></div>
+
+    <section class="panel shopping">
+      <div class="shopping-head">
+        <h2>🛒 Alışveriş listesi</h2>
+        <button id="menu-print" class="btn">Yazdır</button>
+      </div>
+      <ul id="menu-shopping" class="shopping-list"></ul>
+    </section>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/menu.js') }}"></script>
+{% endblock %}

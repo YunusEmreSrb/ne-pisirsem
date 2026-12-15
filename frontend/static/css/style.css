@@ -205,11 +205,56 @@ input:focus, select:focus { outline: 2px solid var(--primary); border-color: tra
 .similar-card .badge { align-self: flex-start; }
 .similar-score { color: var(--ok); font-size: .85rem; font-weight: 600; }
 
+/* ---------- Haftalık menü ---------- */
+#menu-result { scroll-margin-top: 80px; }   /* sabit üst menünün altında kalmasın */
+.menu-link { text-align: right; margin: 12px 0 0; font-size: .92rem; }
+.menu-link a { color: var(--primary); font-weight: 600; }
+.menu-form-row { display: grid; grid-template-columns: 1fr 260px; gap: 24px; }
+.menu-form-opts { display: flex; flex-direction: column; gap: 8px; }
+.menu-form-opts select { width: 100%; }
+.menu-form .small-title:first-of-type { margin-top: 14px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: .92rem; margin: 6px 0 4px; }
+.menu-summary {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 16px; margin: 20px 0 16px;
+}
+.stat { display: flex; flex-direction: column; min-width: 110px; font-size: .85rem; color: var(--muted); }
+.stat-num { font-size: 1.7rem; font-weight: 700; color: var(--text); line-height: 1.1; }
+.menu-saving { flex-basis: 100%; margin: 4px 0 0; font-size: .95rem; }
+.menu-saving .good { color: var(--ok); }
+.menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.day-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 14px; display: flex; flex-direction: column; gap: 6px;
+}
+.day-card .badge { align-self: flex-start; }
+.day-name { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--primary); }
+.day-recipe { font-weight: 700; font-size: 1.02rem; }
+.day-recipe:hover { color: var(--primary); }
+.ing-row { margin: 0; font-size: .87rem; line-height: 1.4; }
+.ing-row.buy { color: var(--warn); }
+.ing-row.none { color: var(--ok); }
+.shopping { margin-top: 20px; }
+.shopping-head { display: flex; justify-content: space-between; align-items: center; }
+.shopping-head h2 { margin: 0; }
+.shopping-list { list-style: none; padding: 0; margin: 12px 0 0; columns: 2; column-gap: 32px; }
+.shopping-list li { break-inside: avoid; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.shopping-list li .muted { display: block; margin-left: 24px; }
+.shopping-list input:checked + b { text-decoration: line-through; color: var(--muted); }
+
+@media print {
+  .site-header, .site-footer, .menu-form, #menu-print, .page-head p { display: none !important; }
+  body { background: #fff; }
+  .day-card, .menu-summary, .panel { break-inside: avoid; border-color: #ccc; }
+}
+
 /* ---------- Mobil menü ---------- */
 .menu-toggle { display: none; background: none; border: none; font-size: 1.5rem; cursor: pointer; }
 
 @media (max-width: 800px) {
-  .two-col, .detail-grid { grid-template-columns: 1fr; }
+  .two-col, .detail-grid, .menu-form-row { grid-template-columns: 1fr; }
+  .shopping-list { columns: 1; }
   .site-header { padding: 12px 16px; flex-wrap: wrap; }
   .menu-toggle { display: block; }
   .site-header nav { display: none; width: 100%; flex-direction: column; padding-top: 8px; }
