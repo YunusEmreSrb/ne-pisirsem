@@ -14,6 +14,7 @@ Kullanıcının evinde bulunan malzemelere göre yapabileceği yemekleri **makin
 - **🛒 Bir malzeme daha alsan…:** Seçilen malzemelere hangi tek malzeme eklenirse kaç tarifin eksiksiz yapılabileceğini gösterir (tıklayınca malzeme eklenir). Elindekilerle şu an yapılabilecek tüm tarifler de sayfa sayfa listelenebilir.
 - **Daha fazla öneri:** İlk 8 önerinin ardından 8'er öneri daha yüklenebilir
 - **Benzer tarifler:** Her tarif sayfasında malzeme olarak en çok benzeyen tarifler (KNN)
+- **🗓️ Haftalık menü planlayıcı:** Evdeki malzemelere göre 7 günlük menü hazırlar. Malzemeleri günler arasında ortak kullanan tarifleri seçerek markete gidip alınacak malzeme sayısını en aza indirir; birleşik alışveriş listesi üretir
 - **Kategori tahmini:** Veri setinde kategorisi olmayan ("diğer") ~20 bin tarifin kategorisi sınıflandırma modeliyle tahmin edilir; bu tariflerde 🤖 rozeti görünür
 
 ## Ekip ve Modüller
@@ -23,7 +24,7 @@ Kullanıcının evinde bulunan malzemelere göre yapabileceği yemekleri **makin
 | Kasım Can Yıldırım | Veri setini indirme, ön işleme, SQLite'a aktarım, **kategori tahmin modeli** | `preprocessing/`, `ml/category_model.py`, `data/` |
 | Yunus Emre Sarıbacak | KNN öneri modeli, TF-IDF karşılaştırması, benzer tarifler, "bir malzeme daha", tarif listeleme JS | `ml/recommender.py`, `ml/evaluate.py`, notebook, `frontend/static/js/recipes.js`, `ml_ekstra.js` |
 | Mustafa Mert Doğan | Flask backend, SQLite tabloları, API uç noktaları | `backend/` |
-| Tarık Okur | Web arayüzü, Fetch API entegrasyonu | `frontend/templates/`, `frontend/static/css/`, diğer `frontend/static/js/` dosyaları |
+| Tarık Okur | Web arayüzü, Fetch API entegrasyonu, **haftalık menü planlama algoritması** | `frontend/`, `ml/menu_planlayici.py`, `backend/menu.py` |
 | Ortak | Uçtan uca test, dokümantasyon | `tests/`, `run_tests.py`, `README.md`, `requirements.txt`, `.gitignore` |
 
 ## Teknolojiler
@@ -83,6 +84,8 @@ python run_tests.py
 | `ml/test_category_model.py` | Etiketli veri seçimi, modellerin temel çizgiyi geçmesi, "diğer"lerin sınıflandırılması, rapor/model üretimi |
 | `ml/test_recommender.py` | Öneri sıralaması, eksik malzemeler, TF-IDF, benzer tarifler, "bir malzeme daha" (kaba kuvvetle karşılaştırma), kaydet/yükle |
 | `backend/test_api.py` | Tüm API uç noktaları, sayfalama, Türkçe arama, hata durumları, favoriler, benzer tarifler, eski veritabanı göçü (52 kontrol) |
+| `ml/test_menu_planlayici.py` | Menü algoritması: her malzemenin doğru gruba düşmesi, alışveriş listesi tutarlılığı, taban çizgisinden kötü olmama, çeşitlilik, maliyet fonksiyonu |
+| `backend/test_menu.py` | Menü sayfası ve API'si, hatalı istekler (16 kontrol) |
 | `tests/test_uctan_uca.py` | Ham veri → temizleme → SQLite → model → API → favoriler akışının tamamı |
 
 ## Makine Öğrenmesi
@@ -100,6 +103,16 @@ python run_tests.py
 ```bash
 python ml/evaluate.py          # → ml/degerlendirme_sonuclari.md, ml/grafikler/oneri_*.png, ml/en_iyi_ayarlar.json
 ```
+
+### Haftalık menü optimizasyonu (`ml/menu_planlayici.py`)
+
+Amaç: N günlük menü için markete gidip alınacak **farklı malzeme sayısını en aza indirmek**.
+
+1. **Aday tarifler:** KNN modeliyle kullanıcının malzemelerine en benzer 200 tarif + çeşitlilik için her kategorinin kendi KNN'inden en benzer 30 tarif.
+2. **Açgözlü seçim:** Her gün en düşük maliyetli tarif seçilir:
+   `maliyet = yeni alınacak − 0,5 × evden kullanılan − 0,25 × önceki günlerden tekrar kullanılan + 1,5 × aynı kategorinin önceki seçim sayısı`.
+   Seçilen tarifin eksikleri "alınanlar" kümesine eklenir; sonraki günlerde bunlar bedava sayılır.
+3. **Karşılaştırma:** Aynı sayıda tarif sadece benzerlik sırasına göre seçilseydi kaç malzeme gerekeceği hesaplanır; fark, algoritmanın sağladığı tasarruftur.
 
 ### Model 2 – Kategori tahmin modeli (`ml/category_model.py`)
 
@@ -128,6 +141,7 @@ Veri inceleme, model eğitimi ve değerlendirme adımları grafiklerle birlikte 
 | GET | `/api/stats` | Tarif, kategori ve favori sayıları |
 | POST | `/api/recommend` | `{"ingredients": [...], "k": 5, "category": ""}` → KNN önerileri + eksik malzemeler |
 | POST | `/api/next-ingredient` | `{"ingredients": [...], "k": 5}` → "bir malzeme daha alsan" önerileri |
+| POST | `/api/menu-plan` | `{"ingredients": [...], "days": 7, "diverse": true}` → haftalık menü, alışveriş listesi, tasarruf özeti |
 | POST | `/api/makeable` | `{"ingredients": [...], "limit": 20, "offset": 0}` → eksiksiz yapılabilecek tarifler (sayfa sayfa) |
 | GET | `/api/recipes/<id>/similar?k=6` | Benzer tarifler |
 | GET | `/api/favorites` | Favori tarifler |
@@ -141,6 +155,7 @@ Veri inceleme, model eğitimi ve değerlendirme adımları grafiklerle birlikte 
 | `/` | Ana sayfa: tarif listesi, arama, kategori filtresi |
 | `/malzemeler` | Malzeme seçme ve öneri sonuçları |
 | `/tarif/<id>` | Tarif detayı (seçili malzemelere göre eksikler) |
+| `/menu` | Haftalık menü planlayıcı |
 | `/favoriler` | Favori tarifler |
 
 ## Klasör Yapısı

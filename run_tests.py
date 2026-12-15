@@ -8,7 +8,9 @@ TESTLER = [
     ("Veri ön işleme ve SQLite aktarımı (Kasım Can)", "preprocessing/test_clean_data.py"),
     ("Kategori tahmin modeli (Kasım Can)", "ml/test_category_model.py"),
     ("KNN öneri modeli (Yunus Emre)", "ml/test_recommender.py"),
+    ("Haftalık menü algoritması (Tarık)", "ml/test_menu_planlayici.py"),
     ("Flask backend API (Mustafa Mert)", "backend/test_api.py"),
+    ("Haftalık menü API (Tarık)", "backend/test_menu.py"),
     ("Uçtan uca senaryo (ortak)", "tests/test_uctan_uca.py"),
 ]
 

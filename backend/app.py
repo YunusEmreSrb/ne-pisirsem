@@ -292,6 +292,12 @@ def api_favori_sil(tarif_id):
     return jsonify({"message": "Favorilerden çıkarıldı", "recipe_id": tarif_id})
 
 
+# Haftalık menü modülü (Tarık Okur) — /menu sayfası ve /api/menu-plan
+from menu import bp as menu_bp  # noqa: E402
+app.extensions["model_getir"] = get_model
+app.register_blueprint(menu_bp)
+
+
 def modeli_arka_planda_hazirla():
     """İlk kullanıcı beklemesin diye model sunucu açılırken arka planda yüklenir / eğitilir."""
     try:
