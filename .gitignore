@@ -9,9 +9,14 @@ venv/
 *.db
 ml/model/*.joblib
 
-# Büyük ham veri seti GitHub'a yüklenmez, sadece örnek veri yüklenir
+# Ham veri seti GitHub'a yüklenmez (download_dataset.py ile indirilir).
 data/raw/*
 !data/raw/sample_recipes.csv
+
+# Temizlenmiş veri sadece sıkıştırılmış haliyle (~20 MB) yüklenir; düz CSV (~80 MB) yüklenmez.
+data/processed/*
+!data/processed/.gitkeep
+!data/processed/recipes_clean.csv.gz
 
 # Editör / işletim sistemi
 .vscode/
