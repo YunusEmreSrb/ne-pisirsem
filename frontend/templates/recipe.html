@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{# Tarif detay sayfası — Sorumlu: Tarık Okur #}
+{% block title %}Ne Pişirsem? – Tarif{% endblock %}
+
+{% block content %}
+  <a href="javascript:history.back()" class="back-link">← Geri dön</a>
+  <article id="recipe-detail" class="panel recipe-detail" data-id="{{ recipe_id }}">
+    <p class="muted">Tarif yükleniyor…</p>
+  </article>
+  <!-- Benzer tarifler (ml_ekstra.js doldurur) -->
+  <section class="similar-section">
+    <h2>Bunu beğendiysen şunlara da bak</h2>
+    <div id="similar-box"></div>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/ml_ekstra.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/recipe_detail.js') }}"></script>
+{% endblock %}

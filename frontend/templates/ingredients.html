@@ -1,54 +1,52 @@
-<!DOCTYPE html>
-<!-- Malzeme seçme ekranı iskeleti — Sorumlu: Tarık Okur -->
-<html lang="tr">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Ne Pişirsem? – Malzeme Seç</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body>
-  <header class="site-header">
-    <a href="/" class="logo">🍲 Ne Pişirsem?</a>
-    <nav>
-      <a href="/">Tarifler</a>
-      <a href="/malzemeler" class="active">Malzemeye Göre Öner</a>
-    </nav>
-  </header>
+{% extends "base.html" %}
+{# Malzeme seçme ve öneri sonuç ekranı — Sorumlu: Tarık Okur #}
+{% block title %}Ne Pişirsem? – Malzeme Seç{% endblock %}
+{% block main_class %}two-col{% endblock %}
 
-  <main class="container two-col">
-    <!-- Sol: malzeme seçimi -->
-    <section class="panel">
-      <h2>Evde neler var?</h2>
-      <input type="search" id="ingredient-search" placeholder="Malzeme ara… (ör. domates)" autocomplete="off">
+{% block content %}
+  <!-- Sol: malzeme seçimi -->
+  <section class="panel">
+    <h2>Evde neler var?</h2>
+    <input type="search" id="ingredient-search" placeholder="Malzeme ara, Enter ile ekle… (ör. domates)" autocomplete="off" aria-label="Malzeme ara">
 
-      <h3 class="small-title">Seçilen malzemeler <span id="selected-count">(0)</span></h3>
-      <div id="selected-ingredients" class="chip-list">
-        <span class="muted">Henüz malzeme seçilmedi.</span>
-      </div>
+    <h3 class="small-title">Seçilen malzemeler <span id="selected-count">(0)</span></h3>
+    <div id="selected-ingredients" class="chip-list">
+      <span class="muted">Henüz malzeme seçilmedi.</span>
+    </div>
 
-      <h3 class="small-title">Tüm malzemeler</h3>
-      <div id="ingredient-options" class="chip-list scroll">
-        <span class="muted">Yükleniyor…</span>
-      </div>
+    <h3 class="small-title">Sık kullanılanlar</h3>
+    <div id="popular-ingredients" class="chip-list"></div>
 
-      <div class="actions">
-        <button id="btn-clear" class="btn">Temizle</button>
-        <button id="btn-recommend" class="btn btn-primary" disabled>Tarif öner</button>
-      </div>
-    </section>
+    <h3 class="small-title">Tüm malzemeler</h3>
+    <div id="ingredient-options" class="chip-list scroll">
+      <span class="muted">Yükleniyor…</span>
+    </div>
 
-    <!-- Sağ: öneri sonuçları -->
-    <section class="panel">
-      <h2>Öneriler</h2>
-      <p id="status" class="muted">Malzemelerinizi seçip “Tarif öner” butonuna basın.</p>
-      <div id="recommendations"></div>
-    </section>
-  </main>
+    <label class="small-title" for="rec-category">Ne tür bir yemek?</label>
+    <select id="rec-category">
+      <option value="">Fark etmez</option>
+    </select>
 
-  <footer class="site-footer">BM201 İleri Programlama · Grup 3</footer>
+    <div class="actions">
+      <button id="btn-clear" class="btn">Temizle</button>
+      <button id="btn-recommend" class="btn btn-primary" disabled>Tarif öner</button>
+    </div>
+  </section>
 
-  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  <!-- Sağ: öneri sonuçları -->
+  <section class="panel">
+    <h2>Öneriler</h2>
+    <p id="status" class="muted">Malzemelerinizi seçip “Tarif öner” butonuna basın.</p>
+    <!-- "Bir malzeme daha alsan…" önerisi (ml_ekstra.js doldurur) -->
+    <div id="next-ingredient" class="next-box hidden"></div>
+    <div id="recommendations"></div>
+    <div class="center">
+      <button id="btn-more-recs" class="btn hidden">Daha fazla öneri göster</button>
+    </div>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/ml_ekstra.js') }}"></script>
   <script src="{{ url_for('static', filename='js/ingredients.js') }}"></script>
-</body>
-</html>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{# Favori tarifler sayfası — Sorumlu: Tarık Okur #}
+{% block title %}Ne Pişirsem? – Favorilerim{% endblock %}
+
+{% block content %}
+  <section class="page-head">
+    <h1>♥ Favori Tariflerim</h1>
+    <p id="fav-info" class="muted">Yükleniyor…</p>
+  </section>
+  <section id="favorite-list" class="card-grid"></section>
+  <div id="fav-empty" class="empty hidden">
+    <p>Henüz favori tarifiniz yok.</p>
+    <p class="muted">Beğendiğiniz tariflerde “♡ Favorilere ekle” butonuna basarak burada toplayabilirsiniz.</p>
+    <div class="actions center-actions">
+      <a href="/" class="btn">Tariflere göz at</a>
+      <a href="/malzemeler" class="btn btn-primary">Malzemeye göre öneri al</a>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/favorites.js') }}"></script>
+{% endblock %}

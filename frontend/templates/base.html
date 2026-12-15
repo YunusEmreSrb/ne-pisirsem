@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- Tüm sayfaların ortak iskeleti (üst menü, alt bilgi) — Sorumlu: Tarık Okur -->
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Ne Pişirsem?{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍲</text></svg>">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  {% set sayfa = request.path %}
+  <header class="site-header">
+    <a href="/" class="logo">🍲 Ne Pişirsem?</a>
+    <button class="menu-toggle" aria-label="Menüyü aç" onclick="document.body.classList.toggle('menu-open')">☰</button>
+    <nav>
+      <a href="/" class="{{ 'active' if sayfa == '/' }}">Tarifler</a>
+      <a href="/malzemeler" class="{{ 'active' if sayfa == '/malzemeler' }}">Malzemeye Göre Öner</a>
+      <a href="/favoriler" class="{{ 'active' if sayfa == '/favoriler' }}">♥ Favorilerim</a>
+    </nav>
+  </header>
+
+  <main class="container {% block main_class %}{% endblock %}">
+    {% block content %}{% endblock %}
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <footer class="site-footer">BM201 İleri Programlama · Grup 3 · Ne Pişirsem?</footer>
+
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
