@@ -107,7 +107,7 @@ class TarifOnerici:
         self.tarifler = df[["id", "name", "category", "ingredients_clean"]].reset_index(drop=True).copy()
         listeler = self.tarifler["ingredients_clean"].str.split("|").map(
             lambda l: [m for m in l if m and m not in TEMEL_MALZEMELER])
-        self.tarifler["malzeme_seti"] = listeler.map(set)
+        self.tarifler["malzeme_seti"] = pd.Series([set(l) for l in listeler], index=self.tarifler.index, dtype=object)
         self.id_satir = {int(i): n for n, i in enumerate(self.tarifler["id"])}
 
         self.X_ikili = sparse.csr_matrix(self.mlb.fit_transform(listeler), dtype=np.float32)
