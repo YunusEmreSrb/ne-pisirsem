@@ -44,28 +44,47 @@ KULLANILACAK_SUTUNLAR = ["name", "category", "ingredients", "instructions"]
 # Malzeme adı temizleme kuralları
 # ---------------------------------------------------------------------------
 
+# Kap ölçüleri ekleriyle birlikte silinir: "su bardağından", "çay kaşığının", "paketinden", "kasesi".
+OLCU_KABI_DESENI = re.compile(
+    r"\b(?:(?:su|şu|çay|türk kahvesi|türk kahve|kahve|yemek|tatlı|çorba)\s*)?"
+    r"(?:bardak|bardağ|bardag|kaşık|kaşığ|kasığ|fincan|kase|kâse|paket|poşet|şişe|kutu|kavanoz|kepçe)\w*"
+    r"|\b(?:su|şu|çay)\s+bar\b"
+)
 # Miktar, ölçü ve tarif kelimeleri (malzeme adından silinir). Çok kelimeliler önce gelir.
 OLCU_VE_TARIF_KELIMELERI = [
-    "su bardağı", "şu bardağı", "çay bardağı", "yemek kaşığı", "tatlı kaşığı", "çay kaşığı", "kahve kaşığı",
-    "çorba kaşığı", "bi miktar", "miktar", "alabildiğince", "alabildiğine", "alabildiği", "yaklaşık",
-    "kullandım", "fiske", "cimdik", "dolu",
-    "kahve fincanı", "avuç içi", "oda sıcaklığında", "isteğe bağlı", "isteğe göre",
+    "bi miktar", "miktarda", "miktar", "alabildiğince", "alabildiğine", "alabildiğin", "alabildiği",
+    "alabildigi", "aldıgı kadar", "yaklaşık", "civarı", "civarında", "arası", "daha", "artı", "kontrollü",
+    "kıvamına göre", "kullandım", "fiske", "cimdik", "dolu", "kibrit", "büyüklüğünde",
+    "avuç içi", "oda sıcaklığında", "oda ısısında", "isteğe bağlı", "isteğe göre", "arzuya göre",
+    "arzuya bağlı", "damak tadına göre", "damak tadınıza göre", "damak zevkinize göre", "göz kararı",
     "aldığı kadar", "yeteri kadar", "orta boy", "büyük boy", "küçük boy",
-    "bardak", "bardağı", "kaşık", "kaşığı", "fincan", "kase", "kâse", "paket", "kutu", "kavanoz",
+    "parmak eksik", "parmak az", "parmak fazla", "fazla", "eksik", "yakın", "birkaç damla",
+    "kaç damla", "ucuyla", "ucu", "yumuşamış", "yumuşatılmış", "erimiş", "üzerine", "elenmiş",
+    "sıkılmış", "közlenmiş", "yarim",
     "adet", "tane", "dilim", "diş", "dal", "demet", "tutam", "çimdik", "avuç", "baş", "parça",
-    "yaprak", "litre", "lt", "ml", "cl", "kg", "gr", "gram", "g", "kilo",
+    "yaprak", "litre", "lt", "ml", "cl", "kg", "gr", "gram", "g", "kilogram", "kilo", "st",
     "yarım", "çeyrek", "buçuk", "bir", "iki", "üç", "dört", "beş", "altı", "on",
     "büyük", "küçük", "orta", "boy", "boyda", "iri", "ince", "kalın",
     "kıyılmış", "doğranmış", "rendelenmiş", "haşlanmış", "soyulmuş", "dilimlenmiş", "ezilmiş",
     "eritilmiş", "çekilmiş", "kavrulmuş", "süzülmüş", "yıkanmış", "ayıklanmış", "temizlenmiş",
     "ılık", "soğuk", "kaynar", "kaynamış", "sıcak", "kadar", "yeteri", "yeterince", "biraz",
-    "bolca", "az", "tepeleme", "silme", "dolusu", "ya", "da", "ile", "için", "bi",
+    "bolca", "az", "tepeleme", "silme", "dolusu", "ya", "da", "veya", "yada", "yahut", "ila", "ile", "için",
+    "bi",
 ]
 OLCU_DESENI = re.compile(
     r"\b(" + "|".join(sorted(map(re.escape, OLCU_VE_TARIF_KELIMELERI), key=len, reverse=True)) + r")\b"
 )
 AMAC_DESENI = re.compile(r"\b\w+(mak|mek|ması|mesi)\s+için\b|\büzeri\w*\s+için\b|\bservis\w*\s+için\b")
-ALTERNATIF_DESENI = re.compile(r"\s+(?:veya|ya da|yada|yahut)\s+|(?<!\d)\s*/\s*(?!\d)")
+# Virgül ayırıcıdır; ancak rakamlar arasındaki ondalık virgül ("3,5", "3 ,5", "3, 5") satırı bölmez
+VIRGUL = r"(?<![\d\s])\s*,|,\s*(?![\d\s])"
+MADDE_AYIRICI = re.compile(r"[\n;]|" + VIRGUL)
+# Tek maddedeki birden fazla malzeme: "tuz, karabiber", "tuz ve karabiber", "toz şeker+pudra şekeri"
+MALZEME_AYIRICI = re.compile(r";|\+|(?:^|\s+)ve\s+|" + VIRGUL)
+# Alternatifte ilk seçenek kalır; iki sayı arasındaki "veya" ve "/" bölmez: "3 veya 4 su bardağı un", "1 / 2"
+ALTERNATIF_DESENI = re.compile(
+    r"(?<![\d\s])\s+(?:veya|ya da|yada|yahut)\s+|\s+(?:veya|ya da|yada|yahut)\s+(?![\d\s])"
+    r"|(?<![\d\s])\s*/|/\s*(?![\d\s])"
+)
 
 # Farklı yazımları tek bir standart ada çeviren sözlük
 ESANLAMLILAR = {
@@ -73,27 +92,33 @@ ESANLAMLILAR = {
     "kızartmalık sıvı yağ": "sıvı yağ", "kızartmalık yağ": "sıvı yağ",
     "zeytin yağı": "zeytinyağı", "zeytinyağ": "zeytinyağı", "sızma zeytinyağı": "zeytinyağı",
     "şu": "su", "kuru soğan": "soğan", "soğanı": "soğan", "domatesi": "domates", "domatesler": "domates",
-    "kırmızı mercimek": "mercimek", "ince bulgur": "bulgur", "pilavlık bulgur": "bulgur",
-    "köftelik bulgur": "bulgur", "tavuk göğsü": "tavuk", "tavuk but": "tavuk",
+    "ince bulgur": "bulgur", "pilavlık bulgur": "bulgur",
+    "köftelik bulgur": "bulgur", "tavuk göğsü": "tavuk", "tavuk göğüs": "tavuk", "tavuk göğüsü": "tavuk",
+    "tavuk but": "tavuk",
     "tavuk eti": "tavuk", "kaşar peyniri": "kaşar", "rendelenmiş kaşar": "kaşar",
     "kuru nane": "nane", "kuru maya": "maya", "yaş maya": "maya", "instant maya": "maya",
-    "ılık su": "su", "sıcak su": "su", "tavuk suyu": "su", "et suyu": "su",
+    "ılık su": "su", "sıcak su": "su",
     "sivri biber": "biber", "yeşil biber": "biber", "çarliston biber": "biber",
     "kırmızı biber": "kırmızı biber", "toz biber": "kırmızı biber",
-    "beyaz peynir": "peynir", "pirinç unu": "un", "buğday unu": "un",
-    "pudra şekeri": "şeker", "toz şeker": "şeker", "toz şekeri": "şeker", "bayat ekmek": "ekmek",
+    "beyaz peynir": "peynir", "buğday unu": "un", "beyaz un": "un", "normal un": "un", "sade un": "un",
+    "pudra şeker": "pudra şekeri", "pudraşekeri": "pudra şekeri", "pudraşeker": "pudra şekeri",
+    "pudra": "pudra şekeri",
+    "toz şeker": "şeker", "toz şekeri": "şeker", "bayat ekmek": "ekmek",
     "kuşbaşı et": "et", "dana eti": "et", "kuzu eti": "et", "dana kuşbaşı": "et",
     "dana kıyma": "kıyma", "kıyma eti": "kıyma", "bitter çikolata": "çikolata",
     "kuru kekik": "kekik", "yumurtalar": "yumurta", "yumurta sarısı": "yumurta",
     "yumurta akı": "yumurta", "yumurtanın sarısı": "yumurta", "patatesler": "patates",
-    "domates salçası": "salça", "biber salçası": "salça", "süzme yoğurt": "yoğurt",
+    "süzme yoğurt": "yoğurt",
     "kabartma tozu": "kabartma tozu", "kabartma tozu yarım paket": "kabartma tozu",
     "vanilin": "vanilya", "sarımsak dişi": "sarımsak", "limon suyu": "limon",
     "tavuk kuşbaşı": "tavuk", "tavuk baget": "tavuk", "bütün tavuk": "tavuk",
     "limonun suyu": "limon", "limon kabuğu": "limon kabuğu rendesi",
     "toz kırmızı biber": "kırmızı biber", "pul kırmızı biber": "pul biber",
+    "tatlı toz biber": "kırmızı biber", "tatlı toz kırmızı biber": "kırmızı biber",
+    "tatlı kırmızı toz biber": "kırmızı biber", "kırmızı tatlı toz biber": "kırmızı biber",
     "kırmızı pul biber": "pul biber", "çiğ köftelik bulgur": "bulgur",
-    "margarin": "tereyağı", "kaymak": "kaymak", "galeta unu": "galeta unu",
+    "tereyağ": "tereyağı", "teremyağ": "tereyağı", "terem yağ": "tereyağı",
+    "kaymak": "kaymak", "galeta unu": "galeta unu",
 }
 # Tekil hale getirmek için denenecek Türkçe ekler (sık geçen bir köke ulaşırsa kullanılır)
 EKLER = ["leri", "ları", "ler", "lar", "sı", "si", "su", "sü", "nı", "ni", "yı", "yi", "ı", "i", "u", "ü"]
@@ -106,7 +131,7 @@ EN_FAZLA_KELIME = 3
 GERI_CEKILME_MIN_FREKANS = 30
 # Geri çekilmede hedef olamayacak sık ama malzeme olmayan adlar (ek, sıfat, not, mutfak gereci)
 GERI_CEKILME_YASAK = {
-    "suyu", "sosu", "içi", "hamuru", "üzerine", "sarısı üzerine", "ölçüsü", "kırmızı", "yeşil", "sarı",
+    "suyu", "sosu", "içi", "hamuru", "ölçüsü", "kırmızı", "yeşil", "sarı",
     "taze", "kuru", "sütlü", "sıvı", "göbek", "but", "cam", "kürdan", "salamura", "kabartma", "bitter",
     "yağlı kağıt", "buzdolabı poşeti", "fırın poşeti", "istediğiniz baharatlar", "sapı", "kabuğu",
     "rendesi", "yaprağı", "tozu", "unu", "yağı",
@@ -202,7 +227,7 @@ def ogelere_ayir(deger) -> list:
         icerik = re.findall(r"['\"](.*?)['\"]", d)
         if icerik:
             return [x.strip() for x in icerik if x.strip()]
-    return [x.strip() for x in re.split(r"[\n;,]", d) if x.strip()]
+    return [x.strip() for x in MADDE_AYIRICI.split(d) if x.strip()]
 
 
 def malzeme_metnine_cevir(deger) -> str:
@@ -254,13 +279,14 @@ def kategori_duzenle(kategori, yemek_adi: str) -> str:
 def malzeme_adini_temizle(ham: str) -> str:
     """'2 adet Kuru Soğan' → 'soğan', 'İnce kıyılmış maydanoz avuç içi kadar' → 'maydanoz'.
     Malzeme olmayan uzun açıklamalar için boş metin döndürür."""
-    m = turkce_kucuk_harf(ham)
-    m = re.sub(r"\(.*?\)|\[.*?\]", " ", m)           # parantez içleri
+    m = re.sub(r"\s+", " ", turkce_kucuk_harf(ham))  # "aldığı\xa0 kadar" → "aldığı kadar"
+    m = re.sub(r"\(.*?\)|\[.*?\]|[(\[].*", " ", m)   # parantez içleri (kapanmamışsa satır sonuna kadar)
     m = m.split(":")[-1]                             # "hamuru için: un" → "un"
     m = ALTERNATIF_DESENI.split(m)[0]                # "tereyağı veya margarin" → "tereyağı"
     m = AMAC_DESENI.sub(" ", m)                      # "kızartmak için sıvı yağ" → "sıvı yağ"
     m = re.sub(r"[\d.,/½¼¾⅓–\-%]+", " ", m)          # sayılar, kesirler, aralıklar
     m = re.sub(r"[^a-zçğıöşüâîû\s]", " ", m)         # noktalama
+    m = OLCU_KABI_DESENI.sub(" ", m)                 # "su bardağından", "çay kaşığının"
     m = OLCU_DESENI.sub(" ", m)                      # ölçü ve tarif kelimeleri
     m = re.sub(r"\s+", " ", m).strip()
     m = ESANLAMLILAR.get(m, m)
@@ -274,11 +300,28 @@ def malzeme_listesi_cikar(malzeme_alani) -> list:
     sonuc = []
     for oge in ogelere_ayir(malzeme_alani):
         # "Tuz, karabiber, pul biber" gibi tek maddede birden fazla malzeme olabilir
-        for parca in re.split(r"[,;]|\s+ve\s+", turkce_kucuk_harf(oge)):
+        for parca in MALZEME_AYIRICI.split(turkce_kucuk_harf(oge)):
             ad = malzeme_adini_temizle(parca)
             if ad and ad not in sonuc:
                 sonuc.append(ad)
     return sonuc
+
+
+def haritayi_uygula(listeler: pd.Series, harita: dict) -> pd.Series:
+    """Adları haritaya göre çevirir; aynı ada düşen yinelenenleri atar."""
+    if not harita:
+        return listeler
+    return listeler.map(lambda l: list(dict.fromkeys(harita.get(m, m) for m in l)))
+
+
+def bosluklari_birlestir(listeler: pd.Series) -> pd.Series:
+    """'pulbiber' / 'pul biber', 'dere otu' / 'dereotu' gibi yalnız boşlukla ayrılan yazımları en sık olana çevirir."""
+    en_sik, harita = {}, {}
+    for ad, _ in Counter(m for l in listeler for m in l).most_common():
+        hedef = en_sik.setdefault(ad.replace(" ", ""), ad)
+        if hedef != ad:
+            harita[ad] = hedef
+    return haritayi_uygula(listeler, harita)
 
 
 def ekleri_birlestir(listeler: pd.Series) -> pd.Series:
@@ -291,9 +334,7 @@ def ekleri_birlestir(listeler: pd.Series) -> pd.Series:
             if ad.endswith(ek) and len(kok) >= 3 and sayac.get(kok, 0) > adet:
                 harita[ad] = kok
                 break
-    if not harita:
-        return listeler
-    return listeler.map(lambda l: list(dict.fromkeys(harita.get(m, m) for m in l)))
+    return haritayi_uygula(listeler, harita)
 
 
 # ---------------------------------------------------------------------------
@@ -384,7 +425,7 @@ def malzemeleri_standartlastir(df: pd.DataFrame, min_frekans: int = 0, hedef_esi
     ulaşamazsa model özelliklerinden çıkarılır. hedef_esik: geri çekilme hedefinin en az
     frekansı. 0 = otomatik."""
     listeler = df["ingredients"].map(malzeme_listesi_cikar)
-    listeler = ekleri_birlestir(listeler)
+    listeler = ekleri_birlestir(bosluklari_birlestir(listeler))
 
     if min_frekans == 0:
         min_frekans = 1 if len(df) < 1000 else 3
@@ -392,8 +433,7 @@ def malzemeleri_standartlastir(df: pd.DataFrame, min_frekans: int = 0, hedef_esi
         hedef_esik = max(min_frekans, GERI_CEKILME_MIN_FREKANS if len(df) >= 1000 else 0)
     sayac = Counter(m for l in listeler for m in l)
     harita = geri_cekilme_haritasi(sayac, min_frekans, hedef_esik)
-    if harita:
-        listeler = listeler.map(lambda l: list(dict.fromkeys(harita.get(m, m) for m in l)))
+    listeler = haritayi_uygula(listeler, harita)
     gecerli = {m for m, n in sayac.items() if n >= min_frekans}
     df = df.copy()
     df["ingredient_list"] = listeler.map(lambda l: [m for m in l if m in gecerli])

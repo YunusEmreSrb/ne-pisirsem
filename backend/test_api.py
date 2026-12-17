@@ -84,7 +84,7 @@ def testler(klasor):
     kontrol("kategoriler gelir", "Çorba" in c.get("/api/categories").json)
     malz = c.get("/api/ingredients?counts=1").json
     kontrol("malzemeler sıklığa göre sıralı gelir", malz[0]["count"] >= malz[-1]["count"] and malz[0]["name"] == "tuz")
-    kontrol("malzeme araması ve limit", set(c.get("/api/ingredients?q=biber").json) == {"biber", "karabiber", "pul biber"}
+    kontrol("malzeme araması ve limit", set(c.get("/api/ingredients?q=biber").json) == {"biber", "karabiber", "pul biber", "biber salçası"}
             and len(c.get("/api/ingredients?limit=5").json) == 5)
     st = c.get("/api/stats").json
     kontrol("istatistik tutarlı", st["recipe_count"] == sum(st["categories"].values()))

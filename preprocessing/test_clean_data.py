@@ -13,7 +13,7 @@ from collections import Counter
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from clean_data import (ORNEK_VERI, adimlari_duzenle, eksikleri_temizle, ekleri_birlestir,
+from clean_data import (ORNEK_VERI, adimlari_duzenle, bosluklari_birlestir, eksikleri_temizle, ekleri_birlestir,
                         geri_cekilme_haritasi, html_duzelt, kategori_duzenle, kategori_tahmin_et, malzeme_adini_temizle,
                         malzeme_listesi_cikar, malzemeleri_standartlastir, sutunlari_duzenle,
                         temizle, turkce_kucuk_harf, yinelenenleri_temizle)
@@ -26,10 +26,40 @@ def test_turkce_kucuk_harf():
 
 def test_malzeme_adi():
     assert malzeme_adini_temizle("2 adet Kuru Soğan") == "soğan"
-    assert malzeme_adini_temizle("1 su bardağı kırmızı mercimek") == "mercimek"
+    assert malzeme_adini_temizle("1 su bardağı kırmızı mercimek") == "kırmızı mercimek"
+    assert malzeme_adini_temizle("1 yemek kaşığı domates salçası") == "domates salçası"
+    assert malzeme_adini_temizle("1 yemek kaşığı biber salçası") == "biber salçası"
+    assert malzeme_adini_temizle("125 gram margarin") == "margarin"
     assert malzeme_adini_temizle("3 adet domatesi") == "domates"
     assert malzeme_adini_temizle("1 yemek kaşığı sıvıyağ") == "sıvı yağ"
-    assert malzeme_adini_temizle("1 su bardağı pudra şekeri") == "şeker"
+    assert malzeme_adini_temizle("1 su bardağı pudra şekeri") == "pudra şekeri"   # ayrı ürün
+    assert malzeme_adini_temizle("2 su bardağı toz şeker") == "şeker"
+    assert malzeme_adini_temizle("Yarım su bardağı pudra şeker") == "pudra şekeri"
+
+
+def test_ondalik_virgul_ve_ekli_olculer():
+    # Islak Sandviç Kurabiye: un satırı ondalık virgülden bölünüp tamamen kayboluyordu
+    satir = ("3 ,5 su bardağından biraz fazla un( Siz gene de dikkatli ekleyin hamur toparlandı mı "
+             "fazla un eklemeye gerek yok)")
+    assert malzeme_listesi_cikar([satir]) == ["un"]
+    assert malzeme_listesi_cikar(satir) == ["un"]                 # metin girdisi de bölünmez
+    assert malzeme_listesi_cikar(["1 su bardağı pudra şekeri"]) == ["pudra şekeri"]
+    assert malzeme_listesi_cikar(["2 su bardağı toz şeker"]) == ["şeker"]
+    for yazim in ["3,5 su bardağı un", "3 ,5 su bardağı un", "3, 5 su bardağı un"]:
+        assert malzeme_listesi_cikar([yazim]) == ["un"], yazim
+        assert malzeme_listesi_cikar(yazim) == ["un"], yazim
+    assert malzeme_listesi_cikar("2,5 su bardağı un, 1 yumurta") == ["un", "yumurta"]
+    assert malzeme_listesi_cikar(["tuz , karabiber"]) == ["tuz", "karabiber"]
+    assert malzeme_adini_temizle("1 su bardağından 2 parmak eksik sıvı yağ") == "sıvı yağ"
+    assert malzeme_adini_temizle("Yarım çay kaşığının ucuyla tuz") == "tuz"
+    assert malzeme_adini_temizle("1 Türk kahvesi fincanı süt") == "süt"
+    assert malzeme_adini_temizle("1 paketinden biraz az kabartma tozu") == "kabartma tozu"
+    assert malzeme_adini_temizle("Aldığı kadar un (ölçü vermedim") == "un"   # kapanmamış parantez
+    assert malzeme_adini_temizle("3 veya 4 su bardağı un") == "un"            # sayı alternatifi
+    assert malzeme_adini_temizle("1 / 2 su bardağı un") == "un"
+    assert malzeme_adini_temizle("Aldığı\xa0 kadar elenmiş un") == "un"
+    assert malzeme_listesi_cikar(["1 su bardağı toz şeker+1 yemek kaşığı pudra şekeri"]) == [
+        "şeker", "pudra şekeri"]
 
 
 def test_su_bardagi_yazim_hatasi():
@@ -73,6 +103,13 @@ def test_malzeme_listesi():
 def test_ekli_yazimlar_koke_cevrilir():
     listeler = pd.Series([["patates", "un"], ["patates"], ["patatesleri", "un"]])
     assert list(ekleri_birlestir(listeler)) == [["patates", "un"], ["patates"], ["patates", "un"]]
+
+
+def test_yalniz_boslukla_ayrilan_yazimlar_birlesir():
+    listeler = pd.Series([["pul biber", "dereotu"], ["pul biber"], ["pulbiber", "dere otu", "tuz"]])
+    assert list(bosluklari_birlestir(listeler)) == [["pul biber", "dereotu"], ["pul biber"],
+                                                    ["pul biber", "dereotu", "tuz"]]
+    assert malzeme_adini_temizle("100 gr Tereyağ") == "tereyağı"
 
 
 def test_adimlar():
