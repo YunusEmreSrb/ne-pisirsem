@@ -7,6 +7,7 @@ Sorumlu: Mustafa Mert Doğan
 import contextlib
 import io
 import os
+import shutil
 import sys
 import tempfile
 
@@ -29,6 +30,13 @@ def kontrol(aciklama, kosul):
 
 def main():
     klasor = tempfile.mkdtemp()
+    try:
+        testler(klasor)
+    finally:
+        shutil.rmtree(klasor, ignore_errors=True)
+
+
+def testler(klasor):
     gecici = os.path.join(klasor, "test.db")
     csv = os.path.join(klasor, "ornek_temiz.csv")
     with contextlib.redirect_stdout(io.StringIO()):
@@ -50,6 +58,8 @@ def main():
     kontrol("sayfalar farklı tarifler döndürür", {t["id"] for t in s1}.isdisjoint({t["id"] for t in s2}))
     kontrol("limit en fazla 100", c.get("/api/recipes?limit=5000").json["count"] <= 100)
     kontrol("hatalı limit 400", c.get("/api/recipes?limit=abc").status_code == 400)
+    kontrol("ondalık limit 400", c.get("/api/recipes?limit=2.5").status_code == 400)
+    kontrol("çok büyük offset sınıra çekilir", c.get("/api/recipes?offset=" + "9" * 30).status_code == 200)
 
     print("Arama (Türkçe harf duyarlı)")
     r = c.get("/api/recipes?q=çorba")
@@ -69,6 +79,8 @@ def main():
     kontrol("detay döner", c.get("/api/recipes/1").json["id"] == 1)
     kontrol("olmayan tarif 404 (JSON)", c.get("/api/recipes/99999").status_code == 404
             and "error" in c.get("/api/recipes/99999").json)
+    kontrol("SQLite sınırını aşan id 404", c.get("/api/recipes/99999999999999999999").status_code == 404
+            and c.get("/tarif/99999999999999999999").status_code == 404)
     kontrol("kategoriler gelir", "Çorba" in c.get("/api/categories").json)
     malz = c.get("/api/ingredients?counts=1").json
     kontrol("malzemeler sıklığa göre sıralı gelir", malz[0]["count"] >= malz[-1]["count"] and malz[0]["name"] == "tuz")
@@ -89,6 +101,16 @@ def main():
     kontrol("boş liste 400", c.post("/api/recommend", json={"ingredients": []}).status_code == 400)
     kontrol("liste olmayan girdi 400", c.post("/api/recommend", json={"ingredients": "yumurta"}).status_code == 400)
     kontrol("JSON olmayan gövde 400", c.post("/api/recommend", data="abc").status_code == 400)
+    kontrol("nesne olmayan JSON gövde 400", c.post("/api/recommend", json=["yumurta"]).status_code == 400)
+    kontrol("k ondalık / true / metin → 400", all(
+        c.post("/api/recommend", json={"ingredients": ["yumurta"], "k": k}).status_code == 400 for k in (1.9, True, "5")))
+    for sonsuz in ("Infinity", "1e400"):
+        r = c.post("/api/recommend", data='{"ingredients": ["yumurta"], "k": %s}' % sonsuz, content_type="application/json")
+        kontrol(f"k = {sonsuz} → 400 JSON", r.status_code == 400 and "error" in r.json)
+    kontrol("çok büyük k sınıra çekilir", c.post("/api/recommend", json={"ingredients": ["yumurta"], "k": 10**30}).status_code == 200)
+    kontrol("çok uzun malzeme adı 400", c.post("/api/recommend", json={"ingredients": ["a" * 101]}).status_code == 400)
+    r = c.post("/api/recommend", data='{"ingredients": ["' + "a" * 70000 + '"]}', content_type="application/json")
+    kontrol("64 KB'tan büyük gövde 413 (JSON)", r.status_code == 413 and "error" in r.json)
 
     print("Benzer tarifler (KNN)")
     mercimek = c.get("/api/recipes?q=Mercimek Çorbası").json["recipes"][0]["id"]
@@ -96,7 +118,8 @@ def main():
     kontrol("benzer tarifler döner", r.status_code == 200 and len(r.json["similar"]) == 4)
     kontrol("tarifin kendisi benzerlerde yok", all(b["id"] != mercimek for b in r.json["similar"]))
     kontrol("benzerlerde favori alanı var", all("is_favorite" in b for b in r.json["similar"]))
-    kontrol("olmayan tarifin benzerleri 404", c.get("/api/recipes/99999/similar").status_code == 404)
+    kontrol("olmayan tarifin benzerleri 404", c.get("/api/recipes/99999/similar").status_code == 404
+            and c.get("/api/recipes/99999999999999999999/similar").status_code == 404)
 
     print("Bir malzeme daha")
     r = c.post("/api/next-ingredient", json={"ingredients": ["süt", "şeker", "pirinç"], "k": 3})
@@ -104,6 +127,8 @@ def main():
     kontrol("alanlar tam", {"ingredient", "complete", "almost", "examples"} <= set(r.json["suggestions"][0])
             and "makeable_now" in r.json)
     kontrol("hatalı girdi 400", c.post("/api/next-ingredient", json={"ingredients": []}).status_code == 400)
+    kontrol("k sonsuz → 400", c.post("/api/next-ingredient", data='{"ingredients": ["süt"], "k": 1e400}',
+                                     content_type="application/json").status_code == 400)
 
     print("Yapılabilir tarifler ve daha fazla öneri")
     secim = ["patates", "sıvı yağ", "yumurta", "süt", "un", "şeker"]
@@ -114,6 +139,11 @@ def main():
     r2 = c.post("/api/makeable", json={"ingredients": secim, "limit": 2, "offset": 2}).json["recipes"]
     kontrol("sayfalar çakışmaz", {t["id"] for t in r.json["recipes"]}.isdisjoint({t["id"] for t in r2}))
     kontrol("hatalı girdi 400", c.post("/api/makeable", json={"ingredients": "x"}).status_code == 400)
+    kontrol("50'den fazla malzeme 400", c.post("/api/makeable", json={"ingredients": ["m"] * 51}).status_code == 400)
+    kontrol("limit/offset ondalık, true ya da sonsuz → 400", all(
+        c.post("/api/makeable", data='{"ingredients": ["süt"], ' + alan + '}', content_type="application/json").status_code == 400
+        for alan in ('"limit": 2.5', '"offset": true', '"offset": 1e400', '"limit": -Infinity')))
+    kontrol("çok büyük offset boş sayfa döner", c.post("/api/makeable", json={"ingredients": secim, "offset": 10**30}).json["recipes"] == [])
     r = c.post("/api/recommend", json={"ingredients": ["un", "şeker", "yumurta", "süt", "tereyağı"], "k": 30})
     kontrol("20'den fazla öneri istenebilir", r.json["count"] > 20)
 
@@ -137,8 +167,10 @@ def main():
         category TEXT NOT NULL DEFAULT 'Diğer', ingredients TEXT NOT NULL, ingredients_clean TEXT NOT NULL,
         instructions TEXT NOT NULL);""")
     conn.close()
-    db.tablolari_olustur(db.baglanti_al(eski))
-    sutunlar = {r[1] for r in sqlite3.connect(eski).execute("PRAGMA table_info(recipes)")}
+    with contextlib.closing(db.baglanti_al(eski)) as conn:       # açık bağlantı geçici klasörün silinmesini engeller
+        db.tablolari_olustur(conn)
+    with contextlib.closing(sqlite3.connect(eski)) as conn:
+        sutunlar = {r[1] for r in conn.execute("PRAGMA table_info(recipes)")}
     kontrol("eski veritabanına yeni sütun eklenir", "category_source" in sutunlar)
 
     print("Favoriler")
@@ -148,6 +180,10 @@ def main():
     kontrol("detayda is_favorite=True", c.get("/api/recipes/1").json["is_favorite"] is True)
     kontrol("olmayan tarif favoriye eklenemez", c.post("/api/favorites", json={"recipe_id": 99999}).status_code == 404)
     kontrol("hatalı recipe_id 400", c.post("/api/favorites", json={"recipe_id": "abc"}).status_code == 400)
+    kontrol("ondalık / true recipe_id 400", all(
+        c.post("/api/favorites", json={"recipe_id": i}).status_code == 400 for i in (1.9, True)))
+    kontrol("SQLite sınırını aşan recipe_id 404", c.post("/api/favorites", json={"recipe_id": 2**64}).status_code == 404)
+    kontrol("SQLite sınırını aşan favori silme 404", c.delete("/api/favorites/99999999999999999999").status_code == 404)
     kontrol("favori silinir", c.delete("/api/favorites/1").status_code == 200)
     kontrol("olmayan favori 404", c.delete("/api/favorites/1").status_code == 404)
 

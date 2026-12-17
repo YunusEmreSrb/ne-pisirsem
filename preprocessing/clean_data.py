@@ -17,6 +17,7 @@ Desteklenen formatlar: .parquet, .csv, .json, .jsonl
 """
 
 import argparse
+import html
 import os
 import re
 from collections import Counter
@@ -45,7 +46,7 @@ KULLANILACAK_SUTUNLAR = ["name", "category", "ingredients", "instructions"]
 
 # Miktar, ölçü ve tarif kelimeleri (malzeme adından silinir). Çok kelimeliler önce gelir.
 OLCU_VE_TARIF_KELIMELERI = [
-    "su bardağı", "çay bardağı", "yemek kaşığı", "tatlı kaşığı", "çay kaşığı", "kahve kaşığı",
+    "su bardağı", "şu bardağı", "çay bardağı", "yemek kaşığı", "tatlı kaşığı", "çay kaşığı", "kahve kaşığı",
     "kahve fincanı", "avuç içi", "oda sıcaklığında", "isteğe bağlı", "isteğe göre",
     "aldığı kadar", "yeteri kadar", "orta boy", "büyük boy", "küçük boy",
     "bardak", "bardağı", "kaşık", "kaşığı", "fincan", "kase", "kâse", "paket", "kutu", "kavanoz",
@@ -69,7 +70,7 @@ ESANLAMLILAR = {
     "sıvıyağ": "sıvı yağ", "sıvı yağı": "sıvı yağ", "yağ": "sıvı yağ", "ayçiçek yağı": "sıvı yağ",
     "kızartmalık sıvı yağ": "sıvı yağ", "kızartmalık yağ": "sıvı yağ",
     "zeytin yağı": "zeytinyağı", "zeytinyağ": "zeytinyağı", "sızma zeytinyağı": "zeytinyağı",
-    "kuru soğan": "soğan", "soğanı": "soğan", "domatesi": "domates", "domatesler": "domates",
+    "şu": "su", "kuru soğan": "soğan", "soğanı": "soğan", "domatesi": "domates", "domatesler": "domates",
     "kırmızı mercimek": "mercimek", "ince bulgur": "bulgur", "pilavlık bulgur": "bulgur",
     "köftelik bulgur": "bulgur", "tavuk göğsü": "tavuk", "tavuk but": "tavuk",
     "tavuk eti": "tavuk", "kaşar peyniri": "kaşar", "rendelenmiş kaşar": "kaşar",
@@ -153,6 +154,21 @@ ADIM_NUMARASI = re.compile(r"^\s*\d+\s*[.)\-:]\s*")
 def turkce_kucuk_harf(metin: str) -> str:
     """Python'un lower() fonksiyonu 'I' ve 'İ' harflerini yanlış çevirir."""
     return str(metin).replace("I", "ı").replace("İ", "i").lower()
+
+
+BOZUK_HTML_VARLIGI = re.compile(r"&\s*(amp|quot|apos|lt|gt|nbsp|#\d+|#x[0-9a-f]+)\s*;", re.IGNORECASE)
+
+
+def html_duzelt(metin):
+    """'P & amp ; amp ;Back' → 'P &Back': boşluklu / iç içe HTML varlık kalıntılarını çözer."""
+    if not isinstance(metin, str) or "&" not in metin:
+        return metin
+    for _ in range(5):                                 # "&amp;amp;" gibi iç içe kaçışlar
+        yeni = html.unescape(BOZUK_HTML_VARLIGI.sub(lambda m: f"&{m.group(1).lower()};", metin))
+        if yeni == metin:
+            break
+        metin = yeni
+    return metin
 
 
 def liste_mi(deger) -> bool:
@@ -310,9 +326,9 @@ def sutunlari_duzenle(df: pd.DataFrame) -> pd.DataFrame:
 
 def eksikleri_temizle(df: pd.DataFrame) -> pd.DataFrame:
     once = len(df)
-    df["name"] = df["name"].astype("string").str.strip().str.replace(r"\s+", " ", regex=True)
+    df["name"] = df["name"].astype("string").map(html_duzelt).astype("string").str.replace(r"\s+", " ", regex=True).str.strip()
     for s in ["ingredients", "instructions"]:
-        df[s] = df[s].astype("string").str.strip()
+        df[s] = df[s].astype("string").map(html_duzelt).astype("string").str.strip()
     df = df.dropna(subset=["name", "ingredients", "instructions"])
     df = df[(df["name"] != "") & (df["ingredients"] != "") & (df["instructions"] != "")].copy()
     sonuc = [kategori_ve_kaynak(k, n) for k, n in zip(df["category"], df["name"])]

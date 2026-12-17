@@ -5,6 +5,7 @@ Sorumlu: Tarık Okur
 import contextlib
 import io
 import os
+import shutil
 import sys
 import tempfile
 
@@ -25,6 +26,13 @@ def kontrol(aciklama, kosul):
 
 def main():
     klasor = tempfile.mkdtemp()
+    try:
+        testler(klasor)
+    finally:
+        shutil.rmtree(klasor, ignore_errors=True)
+
+
+def testler(klasor):
     csv = os.path.join(klasor, "ornek.csv")
     with contextlib.redirect_stdout(io.StringIO()):
         temizle(ORNEK_VERI, csv)
@@ -58,6 +66,11 @@ def main():
     kontrol("gün 0 → 400", c.post("/api/menu-plan", json={"ingredients": secim, "days": 0}).status_code == 400)
     kontrol("gün 15 → 400", c.post("/api/menu-plan", json={"ingredients": secim, "days": 15}).status_code == 400)
     kontrol("gün metin → 400", c.post("/api/menu-plan", json={"ingredients": secim, "days": "yedi"}).status_code == 400)
+    kontrol("gün ondalık / true → 400", all(
+        c.post("/api/menu-plan", json={"ingredients": secim, "days": d}).status_code == 400 for d in (7.9, True)))
+    r = c.post("/api/menu-plan", data='{"ingredients": ["yumurta"], "days": 1e400}', content_type="application/json")
+    kontrol("gün 1e400 (sonsuz) → 400 JSON", r.status_code == 400 and "error" in r.json)
+    kontrol("50'den fazla malzeme 400", c.post("/api/menu-plan", json={"ingredients": ["m"] * 51}).status_code == 400)
     kontrol("diverse hatalı → 400", c.post("/api/menu-plan", json={"ingredients": secim, "diverse": "evet"}).status_code == 400)
     kontrol("bilinmeyen malzeme 422", c.post("/api/menu-plan", json={"ingredients": ["uzay tozu"]}).status_code == 422)
 

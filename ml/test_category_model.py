@@ -7,6 +7,7 @@ import contextlib
 import io
 import os
 import random
+import shutil
 import sys
 import tempfile
 
@@ -90,6 +91,7 @@ def test_calistir_rapor_ve_model_uretir():
         assert tahmin[0][0] == "Tatlı" and 0 < tahmin[0][1] <= 1
     finally:
         km.MODEL_YOLU, km.RAPOR_YOLU, km.GRAFIK_DIZINI = eski
+        shutil.rmtree(klasor, ignore_errors=True)
 
 
 if __name__ == "__main__":

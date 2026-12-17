@@ -170,7 +170,12 @@ def main():
         f.write("![Yöntem karşılaştırması](grafikler/oneri_yontem_karsilastirma.png)\n\n")
         f.write("**TF-IDF neden?** İkili vektörde her malzeme eşit sayılır; TF-IDF'te \"un, şeker, yumurta\" "
                 "gibi binlerce tarifte geçen malzemelerin ağırlığı azalır, \"safran, enginar\" gibi ayırt edici "
-                "malzemelerin ağırlığı artar.\n")
+                "malzemelerin ağırlığı artar.\n\n")
+        f.write("**Sınırlılık:** Ayrı bir test kümesi yoktur; test edilen tarif modelde dururken, malzemelerinin "
+                "bir kısmı çıkarılarak aranır. Bu nedenle Hit@k, görülmemiş tarifler için değil, eksik malzemeyle "
+                "bilinen tarifi geri bulma başarısını ölçer. Veri setinde adı ve malzemeleri neredeyse aynı olan "
+                "tarifler bulunduğundan, orijinal tarifin yerine bir benzeri öne geçebilir; bu, skorları gerçek "
+                "öneri kalitesine göre düşük gösterebilir.\n")
     print(f"Sonuçlar kaydedildi: {SONUC_YOLU}")
 
 

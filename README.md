@@ -33,7 +33,7 @@ Python · Pandas · NumPy · Scikit-learn · SciPy (seyrek matris) · Hugging Fa
 
 ## Veri Seti
 
-[Ethosoft/Turkish-Recipe-Corpus](https://huggingface.co/datasets/Ethosoft/Turkish-Recipe-Corpus), `structured` yapılandırması: yemek adı, malzeme listesi, hazırlanış adımları ve kategori bilgisi içeren yaklaşık 74.768 Türkçe tarif. Lisans: CC BY 4.0 (kaynak gösterilerek kullanılabilir).
+[Ethosoft/Turkish-Recipe-Corpus](https://huggingface.co/datasets/Ethosoft/Turkish-Recipe-Corpus), `structured` yapılandırması: yemek adı, malzeme listesi, hazırlanış adımları ve kategori bilgisi içeren yaklaşık 74.768 Türkçe tarif. Temizleme sonrası (eksik/yinelenen kayıtlar elenince) veri setinde 71.284 tarif kalır. Lisans: CC BY 4.0 (kaynak gösterilerek kullanılabilir).
 
 ```python
 from datasets import load_dataset
@@ -54,15 +54,20 @@ pip install -r requirements.txt
 python backend/app.py      # → http://127.0.0.1:5000
 ```
 
-Temizlenmiş veri repoda hazır olduğu için bu kadarı yeterlidir. Veriyi baştan üretmek (ör. temizleme kodu değiştiğinde) için:
+Hata ayıklama modu varsayılan olarak kapalıdır; geliştirirken açmak için: `FLASK_DEBUG=1 python backend/app.py`.
+
+Temizlenmiş veri repoda hazır olduğu için bu kadarı yeterlidir. Veriyi baştan üretmek (ör. temizleme kodu değiştiğinde) için önce veri hazırlama / değerlendirme paketlerini (`datasets`, `pyarrow`, `matplotlib`, `tabulate`) kurun:
 
 ```bash
+pip install -r requirements-dev.txt        # requirements.txt + veri hazırlama ve rapor paketleri
 python preprocessing/download_dataset.py   # veri setini Hugging Face'ten indir (bir kez, birkaç dakika)
 python preprocessing/clean_data.py         # temizle → data/processed/recipes_clean.csv.gz (~10 sn)
 python ml/category_model.py                # kategori modelini eğit, "diğer" tarifleri sınıflandır (~1 dk)
 python preprocessing/import_to_sqlite.py --reset
 python ml/evaluate.py                      # öneri modelini değerlendir, en iyi ayarı seç (~1 dk)
 ```
+
+> ⚠️ `import_to_sqlite.py --reset` tarifleri yeniden aktarırken **favorileri de siler**.
 
 İlk açılışta veritabanı (`backend/ne_pisirsem.db`) ve model dosyası (`ml/model/knn_model.joblib`) otomatik oluşturulur.
 
@@ -78,14 +83,16 @@ python preprocessing/import_to_sqlite.py --reset
 python run_tests.py
 ```
 
+Testler yalnızca `requirements.txt` paketleriyle çalışır (küçük örnek veriyi kullanır); `requirements-dev.txt` gerekmez. `matplotlib` / `tabulate` kuruluysa rapor testleri grafik ve Markdown tablo da üretir, değilse bu adımlar atlanır.
+
 | Test | Kapsam |
 |---|---|
 | `preprocessing/test_clean_data.py` | Veri setinin şeması ve zor yazımları (ondalık virgül, "veya", notlar, adım altbilgisi), kategori eşleştirme, eksik/yinelenen kayıt, SQLite aktarımı |
 | `ml/test_category_model.py` | Etiketli veri seçimi, modellerin temel çizgiyi geçmesi, "diğer"lerin sınıflandırılması, rapor/model üretimi |
 | `ml/test_recommender.py` | Öneri sıralaması, eksik malzemeler, TF-IDF, benzer tarifler, "bir malzeme daha" (kaba kuvvetle karşılaştırma), kaydet/yükle |
-| `backend/test_api.py` | Tüm API uç noktaları, sayfalama, Türkçe arama, hata durumları, favoriler, benzer tarifler, eski veritabanı göçü (52 kontrol) |
-| `ml/test_menu_planlayici.py` | Menü algoritması: her malzemenin doğru gruba düşmesi, alışveriş listesi tutarlılığı, taban çizgisinden kötü olmama, çeşitlilik, maliyet fonksiyonu |
-| `backend/test_menu.py` | Menü sayfası ve API'si, hatalı istekler (16 kontrol) |
+| `backend/test_api.py` | Tüm API uç noktaları, sayfalama, Türkçe arama, hata durumları (ondalık/true/sonsuz sayılar, SQLite sınırını aşan id, 50 malzeme ve gövde boyutu sınırı), favoriler, benzer tarifler, eski veritabanı göçü (71 kontrol) |
+| `ml/test_menu_planlayici.py` | Menü algoritması: her malzemenin doğru gruba düşmesi, alışveriş listesi tutarlılığı, taban çizgisinden kötü olmama, çeşitlilik, maliyet fonksiyonu, Türkçe büyük harfli aynı adlı tariflerin elenmesi (12 test) |
+| `backend/test_menu.py` | Menü sayfası ve API'si, hatalı istekler (19 kontrol) |
 | `tests/test_uctan_uca.py` | Ham veri → temizleme → SQLite → model → API → favoriler akışının tamamı |
 
 ## Makine Öğrenmesi
@@ -99,6 +106,7 @@ python run_tests.py
 5. **Benzer tarifler:** Aynı model bir tarifin kendi vektörüyle sorgulanır (tarif-tarif KNN).
 6. **Bir malzeme daha:** Her tarif için eksik malzeme sayısı seyrek matris çarpımıyla hesaplanır (`eksik = malzeme sayısı − X · kullanıcı vektörü`); sadece 1 eksiği kalan tariflerdeki eksik malzemeler sayılır.
 7. **Değerlendirme (Hit@k):** Her test tarifinden malzemelerin bir kısmı rastgele çıkarılır, kalanlarla öneri istenir; orijinal tarifin ilk *k* öneride çıkma oranı ölçülür. **Kosinüs + ikili**, **kosinüs + TF-IDF** ve **Jaccard** karşılaştırılır; en iyisi `ml/en_iyi_ayarlar.json` dosyasına yazılır ve uygulama onu kullanır.
+   *Sınırlılık:* Hit@k ayrı bir test kümesiyle ölçülmez; test edilen tarif modelde dururken malzemelerinin bir kısmı çıkarılarak aranır. Bu yüzden ölçüm, görülmemiş tarifler için öneri başarısını değil eksik malzemeyle bilinen tarifi geri bulmayı gösterir. Neredeyse aynı ad ve malzemeli tarifler orijinal tarifin önüne geçebildiğinden skorlar gerçek öneri kalitesinden düşük görünebilir.
 
 ```bash
 python ml/evaluate.py          # → ml/degerlendirme_sonuclari.md, ml/grafikler/oneri_*.png, ml/en_iyi_ayarlar.json
@@ -166,15 +174,17 @@ ne-pisirsem/
 ├── data/raw/turkish_recipe_corpus.parquet   # indirilen ham veri seti (GitHub'a yüklenmez)
 ├── data/processed/recipes_clean.csv.gz  # temizlenmiş veri (sıkıştırılmış, repoda)
 ├── preprocessing/                       # download_dataset.py, clean_data.py, import_to_sqlite.py, testler
-├── ml/                                  # recommender.py, evaluate.py, category_model.py, knn_prototype.ipynb, testler
+├── ml/                                  # recommender.py, evaluate.py, category_model.py, menu_planlayici.py, knn_prototype.ipynb,
+│                                        #   test_recommender.py, test_category_model.py, test_menu_planlayici.py
 ├── ml/grafikler/                        # model sonuç grafikleri (raporda kullanılır)
-├── backend/                             # app.py, db.py, schema.sql, test_api.py
-├── frontend/templates/                  # base, index, ingredients, recipe, favorites, 404
+├── backend/                             # app.py, db.py, menu.py, dogrulama.py, schema.sql, test_api.py, test_menu.py
+├── frontend/templates/                  # base, index, ingredients, recipe, favorites, menu, 404
 ├── frontend/static/css/style.css
-├── frontend/static/js/                  # api, recipes, ingredients, favorites, recipe_detail, home
+├── frontend/static/js/                  # api, recipes, ingredients, favorites, recipe_detail, home, menu, ml_ekstra
 ├── tests/test_uctan_uca.py
 ├── run_tests.py
-└── requirements.txt
+├── requirements.txt                     # uygulama ve testler için gereken paketler
+└── requirements-dev.txt                 # + veri indirme/hazırlama ve rapor paketleri
 ```
 
 ## Yol Haritası Durumu

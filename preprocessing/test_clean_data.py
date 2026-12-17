@@ -4,6 +4,7 @@ Sorumlu: Kasım Can Yıldırım
 Testler indirilen büyük veri setine değil, her zaman data/raw/sample_recipes.csv örnek verisine
 ve gerçek veri setinin şemasını taklit eden küçük tablolara dayanır."""
 import os
+import shutil
 import sqlite3
 import sys
 import tempfile
@@ -12,7 +13,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clean_data import (ORNEK_VERI, adimlari_duzenle, eksikleri_temizle, ekleri_birlestir,
-                        kategori_duzenle, kategori_tahmin_et, malzeme_adini_temizle,
+                        html_duzelt, kategori_duzenle, kategori_tahmin_et, malzeme_adini_temizle,
                         malzeme_listesi_cikar, malzemeleri_standartlastir, sutunlari_duzenle,
                         temizle, turkce_kucuk_harf, yinelenenleri_temizle)
 from import_to_sqlite import aktar, dogrula
@@ -28,6 +29,24 @@ def test_malzeme_adi():
     assert malzeme_adini_temizle("3 adet domatesi") == "domates"
     assert malzeme_adini_temizle("1 yemek kaşığı sıvıyağ") == "sıvı yağ"
     assert malzeme_adini_temizle("1 su bardağı pudra şekeri") == "şeker"
+
+
+def test_su_bardagi_yazim_hatasi():
+    # Veri setinde ~235 tarifte "su bardağı" yerine "şu bardağı" yazılmış
+    assert malzeme_adini_temizle("1 şu bardağı mercimek") == "mercimek"
+    assert malzeme_adini_temizle("2 Şu Bardağı un") == "un"
+    assert malzeme_listesi_cikar("1 şu bardağı süt\n1 şu bardağı su") == ["süt", "su"]
+    assert malzeme_adini_temizle("2 yemek kaşığı şu") == "su"
+
+
+def test_html_varlik_kalintilari():
+    assert html_duzelt("Kurabiye By P & amp ; amp ;Back") == "Kurabiye By P &Back"
+    assert html_duzelt("Tuz &amp; Karabiber") == "Tuz & Karabiber"
+    assert html_duzelt("Tavuk & Pilav") == "Tavuk & Pilav"
+    assert html_duzelt("Ayvalı &Amp; Elmalı") == "Ayvalı & Elmalı"
+    df = pd.DataFrame({"name": ["Kek &amp;amp; Çay"], "category": ["Tatlı"],
+                       "ingredients": ["un"], "instructions": ["karıştır"]})
+    assert eksikleri_temizle(df)["name"].iloc[0] == "Kek & Çay"
 
 
 def test_veri_setindeki_zor_yazimlar():
@@ -137,6 +156,7 @@ def test_ornek_veri_ve_sqlite_aktarimi():
     conn = sqlite3.connect(db)
     assert conn.execute("SELECT COUNT(*) FROM recipes").fetchone()[0] == n
     conn.close()
+    shutil.rmtree(gecici)
 
 
 if __name__ == "__main__":

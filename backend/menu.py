@@ -11,12 +11,13 @@ Menü algoritması ml/menu_planlayici.py dosyasındadır. Öneri modeline app.py
 uygulamaya kaydettiği "model_getir" fonksiyonuyla ulaşılır (app.extensions).
 """
 
-from flask import Blueprint, current_app, jsonify, render_template, request
+from flask import Blueprint, current_app, jsonify, render_template
+
+from dogrulama import json_govdesi, malzeme_listesi, tam_sayi
 
 bp = Blueprint("menu", __name__)
 
 EN_FAZLA_GUN = 14
-EN_FAZLA_MALZEME = 50
 
 
 def _hata(mesaj, kod=400):
@@ -34,18 +35,9 @@ def menu_sayfasi():
 
 @bp.post("/api/menu-plan")
 def api_menu_plan():
-    veri = request.get_json(silent=True) or {}
-    malzemeler = veri.get("ingredients")
-    if not isinstance(malzemeler, list) or not malzemeler or not all(isinstance(m, str) for m in malzemeler):
-        return _hata("'ingredients' boş olmayan bir metin listesi olmalıdır")
-    if len(malzemeler) > EN_FAZLA_MALZEME:
-        return _hata(f"En fazla {EN_FAZLA_MALZEME} malzeme seçilebilir")
-    try:
-        gun = int(veri.get("days", 7))
-    except (TypeError, ValueError):
-        return _hata("'days' bir sayı olmalıdır")
-    if not 1 <= gun <= EN_FAZLA_GUN:
-        return _hata(f"'days' 1 ile {EN_FAZLA_GUN} arasında olmalıdır")
+    veri = json_govdesi()
+    malzemeler = malzeme_listesi(veri)
+    gun = tam_sayi("days", 7, 1, EN_FAZLA_GUN, veri, sinirla=False)
     cesitli = veri.get("diverse", True)
     if not isinstance(cesitli, bool):
         return _hata("'diverse' true ya da false olmalıdır")

@@ -8,14 +8,13 @@ import os
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "preprocessing"))
-from clean_data import ORNEK_VERI, temizle
-from menu_planlayici import (alinacak_malzeme_sayisi, aday_tarifler, gun_adi, haftalik_menu, maliyet)
-from recommender import TEMEL_MALZEMELER, TarifOnerici
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from ml.menu_planlayici import (alinacak_malzeme_sayisi, aday_tarifler, gun_adi, haftalik_menu, maliyet)
+from ml.recommender import TEMEL_MALZEMELER, TarifOnerici
+from preprocessing.clean_data import ORNEK_VERI, temizle
 
-with contextlib.redirect_stdout(io.StringIO()):
-    DF = temizle(ORNEK_VERI, os.path.join(tempfile.mkdtemp(), "ornek.csv"))
+with contextlib.redirect_stdout(io.StringIO()), tempfile.TemporaryDirectory() as _klasor:
+    DF = temizle(ORNEK_VERI, os.path.join(_klasor, "ornek.csv"))
     MODEL = TarifOnerici().egit(DF)
 SECIM = ["yumurta", "domates", "peynir", "patates", "soğan", "un"]
 MENU = haftalik_menu(MODEL, SECIM)
@@ -79,6 +78,18 @@ def test_cesitlilik():
 def test_haric_kategori_ve_basit_tarifler():
     for a in aday_tarifler(MODEL, SECIM):
         assert a["category"] != "İçecek" and len(a["malzemeler"]) >= 3   # "patates + yağ" gibi tarifler yok
+
+
+def test_ayni_adli_tarifler_turkce_buyuk_harfle_de_elenir():
+    """'IZGARA KÖFTE' ile 'ızgara köfte' aynı tariftir; lower() 'I'yı 'i' yaptığı için ayıramazdı."""
+    class SahteModel:
+        kategori_knn = {}
+
+        def oner(self, malzemeler, k, kategori=""):
+            tarif = {"category": "Ana Yemek", "matched": ["kıyma", "soğan"], "missing": ["ekmek"], "similarity": 0.9}
+            return [dict(tarif, id=1, name="IZGARA KÖFTE"), dict(tarif, id=2, name="ızgara köfte")]
+
+    assert [a["id"] for a in aday_tarifler(SahteModel(), ["kıyma"])] == [1]
 
 
 def test_maliyet_fonksiyonu():
