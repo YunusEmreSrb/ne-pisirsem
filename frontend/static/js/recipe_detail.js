@@ -22,6 +22,7 @@ function malzemeDurumu(t) {
     <div class="stock">
       <p class="tag-ok"><b>Elinizde olan (${var_.length}):</b> ${guvenli(var_.join(", ") || "—")}</p>
       <p class="tag-missing"><b>Eksik (${eksik.length}):</b> ${eksik.length ? guvenli(eksik.join(", ")) : "Eksik malzeme yok 🎉"}</p>
+      ${temelSatiri(t.ingredient_list.filter((m) => TEMEL_MALZEMELER.has(m)))}
     </div>`;
 }
 

@@ -114,6 +114,7 @@ function oneriKarti(o) {
       <p class="tag-ok"><b>Elinizde olan (${o.matched.length}):</b> ${guvenli(o.matched.join(", "))}</p>
       <p class="tag-missing"><b>Eksik (${o.missing.length}):</b>
         ${o.missing.length ? guvenli(o.missing.join(", ")) : "Eksik malzeme yok, hemen yapabilirsiniz 🎉"}</p>
+      ${temelSatiri(o.basic)}
       <div class="rec-actions">
         <button class="link-btn" data-action="detay">Tarifi göster ▾</button>
         <button class="link-btn fav ${o.is_favorite ? "active" : ""}" data-action="favori">

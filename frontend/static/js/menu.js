@@ -114,6 +114,7 @@ function gunKarti(g) {
       ${etiket("reuse", "♻️", "Önceki günlerde alındı", tekrar)}
       ${etiket("buy", "🛒", "Alınacak", g.to_buy.map(guvenli))}
       ${!g.to_buy.length ? '<p class="ing-row none">Yeni malzeme gerekmiyor 🎉</p>' : ""}
+      ${temelSatiri(g.basic, "ing-row basic")}
     </article>`;
 }
 

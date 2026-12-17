@@ -57,6 +57,12 @@ const Secim = {
 // Her evde var sayılan, eksik listesinde gösterilmeyen malzemeler (modelle aynı)
 const TEMEL_MALZEMELER = new Set(["tuz", "su", "karabiber"]);
 
+// Tarifte geçen temel malzemeleri ayrı, nötr bir satırda gösterir; yoksa satır çıkmaz
+function temelSatiri(temel, sinif = "tag-basic") {
+  return temel?.length
+    ? `<p class="${sinif}"><b>Temel malzemeler (evde var sayıldı):</b> ${guvenli(temel.join(", "))}</p>` : "";
+}
+
 // XSS'e karşı metni güvenli hale getirir (innerHTML kullanırken). Tırnaklar da kaçırıldığı için
 // öznitelik değerlerinde (data-m="…", value="…") de kullanılabilir; tarayıcı okurken geri çözer.
 const HTML_KACIS = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };

@@ -1,16 +1,16 @@
 # Kategori Tahmin Modeli – Sonuçlar
 
-Etiketli veri: 52244 tarif → 41795 eğitim / 10449 test (%80/%20, kategorilere göre katmanlı). Kategorisi veri setinde "diğer" olan tarifler eğitime alınmadı.
+Etiketli veri: 52430 tarif → 41944 eğitim / 10486 test (%80/%20, kategorilere göre katmanlı). Kategorisi veri setinde "diğer" olan tarifler eğitime alınmadı.
 
 ## Model karşılaştırması
 
 | model                          | özellikler     |   doğruluk |   makro F1 |   ağırlıklı F1 |   eğitim süresi (sn) |
 |:-------------------------------|:---------------|-----------:|-----------:|---------------:|---------------------:|
-| Kelime kuralları (temel çizgi) | yemek adı      |      0.832 |      0.671 |          0.855 |                0.000 |
-| Naive Bayes                    | malzeme + ad   |      0.930 |      0.904 |          0.929 |                1.211 |
-| Logistic Regression            | malzeme + ad   |      0.990 |      0.985 |          0.990 |                4.663 |
-| Random Forest                  | malzeme + ad   |      0.981 |      0.968 |          0.981 |                4.441 |
-| Logistic Regression            | sadece malzeme |      0.756 |      0.643 |          0.766 |                2.998 |
+| Kelime kuralları (temel çizgi) | yemek adı      |      0.840 |      0.679 |          0.861 |                0.000 |
+| Naive Bayes                    | malzeme + ad   |      0.931 |      0.898 |          0.930 |                1.289 |
+| Logistic Regression            | malzeme + ad   |      0.990 |      0.984 |          0.990 |                4.407 |
+| Random Forest                  | malzeme + ad   |      0.979 |      0.964 |          0.979 |                4.952 |
+| Logistic Regression            | sadece malzeme |      0.758 |      0.647 |          0.770 |                2.634 |
 
 **Seçilen model:** Logistic Regression (en yüksek makro F1).
 
@@ -21,21 +21,21 @@ Etiketli veri: 52244 tarif → 41795 eğitim / 10449 test (%80/%20, kategorilere
 ```
                         precision    recall  f1-score   support
 
-Balık & Deniz Ürünleri       0.99      0.97      0.98       184
-          Et Yemekleri       0.99      0.98      0.99      1080
-             Hamur İşi       0.99      0.99      0.99      1831
-           Kahvaltılık       0.93      1.00      0.96       219
-       Pilav & Makarna       0.97      1.00      0.98       251
-         Salata & Meze       0.97      1.00      0.98       797
-   Sebze & Zeytinyağlı       0.98      0.99      0.98       610
-                 Tatlı       1.00      0.99      0.99      4186
-       Tavuk Yemekleri       0.99      0.99      0.99       590
-                 Çorba       1.00      1.00      1.00       629
-                İçecek       0.97      0.97      0.97        72
+Balık & Deniz Ürünleri       0.98      0.95      0.96       185
+          Et Yemekleri       0.99      0.99      0.99      1084
+             Hamur İşi       0.99      0.99      0.99      1835
+           Kahvaltılık       0.96      0.99      0.97       222
+       Pilav & Makarna       0.94      1.00      0.97       251
+         Salata & Meze       0.97      1.00      0.99       800
+   Sebze & Zeytinyağlı       0.98      1.00      0.99       613
+                 Tatlı       1.00      0.99      0.99      4202
+       Tavuk Yemekleri       0.99      0.98      0.99       591
+                 Çorba       1.00      1.00      1.00       630
+                İçecek       0.97      1.00      0.99        73
 
-              accuracy                           0.99     10449
-             macro avg       0.98      0.99      0.98     10449
-          weighted avg       0.99      0.99      0.99     10449
+              accuracy                           0.99     10486
+             macro avg       0.98      0.99      0.98     10486
+          weighted avg       0.99      0.99      0.99     10486
 
 ```
 
@@ -43,21 +43,21 @@ Balık & Deniz Ürünleri       0.99      0.97      0.98       184
 
 ## "Diğer" tariflerin sınıflandırılması
 
-Kategorisi olmayan 19040 tariften 8377 tanesi modelle sınıflandırıldı (güven ≥ 0.5); 10663 tanesinde kelime kuralları kullanıldı.
+Kategorisi olmayan 19214 tariften 8573 tanesi modelle sınıflandırıldı (güven ≥ 0.5); 10641 tanesinde kelime kuralları kullanıldı.
 
 Modelin atadığı kategoriler:
 
 ```
-Tatlı                     3211
-Sebze & Zeytinyağlı       2234
-Hamur İşi                 1971
-Salata & Meze              294
-Kahvaltılık                255
-İçecek                     238
-Balık & Deniz Ürünleri      81
-Et Yemekleri                51
-Tavuk Yemekleri             27
-Çorba                       10
+Tatlı                     3104
+Sebze & Zeytinyağlı       2301
+Hamur İşi                 2066
+Kahvaltılık                318
+İçecek                     316
+Salata & Meze              292
+Balık & Deniz Ürünleri      80
+Et Yemekleri                50
+Tavuk Yemekleri             30
+Çorba                       11
 Pilav & Makarna              5
 ```
 

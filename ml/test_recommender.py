@@ -30,6 +30,8 @@ def test_eksik_malzemeler_dogru():
     assert menemen["missing"] == ["sıvı yağ"]
     assert set(menemen["matched"]) == {"yumurta", "domates", "biber"}
     assert "tuz" not in menemen["missing"]            # temel malzemeler eksik sayılmaz
+    assert "tuz" in menemen["basic"]                  # ...ama kartta ayrı satırda gösterilir
+    assert not set(menemen["basic"]) - {"tuz", "su", "karabiber"}
 
 
 def test_siralama_benzerlige_gore():

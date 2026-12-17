@@ -47,6 +47,8 @@ KULLANILACAK_SUTUNLAR = ["name", "category", "ingredients", "instructions"]
 # Miktar, ölçü ve tarif kelimeleri (malzeme adından silinir). Çok kelimeliler önce gelir.
 OLCU_VE_TARIF_KELIMELERI = [
     "su bardağı", "şu bardağı", "çay bardağı", "yemek kaşığı", "tatlı kaşığı", "çay kaşığı", "kahve kaşığı",
+    "çorba kaşığı", "bi miktar", "miktar", "alabildiğince", "alabildiğine", "alabildiği", "yaklaşık",
+    "kullandım", "fiske", "cimdik", "dolu",
     "kahve fincanı", "avuç içi", "oda sıcaklığında", "isteğe bağlı", "isteğe göre",
     "aldığı kadar", "yeteri kadar", "orta boy", "büyük boy", "küçük boy",
     "bardak", "bardağı", "kaşık", "kaşığı", "fincan", "kase", "kâse", "paket", "kutu", "kavanoz",
@@ -57,7 +59,7 @@ OLCU_VE_TARIF_KELIMELERI = [
     "kıyılmış", "doğranmış", "rendelenmiş", "haşlanmış", "soyulmuş", "dilimlenmiş", "ezilmiş",
     "eritilmiş", "çekilmiş", "kavrulmuş", "süzülmüş", "yıkanmış", "ayıklanmış", "temizlenmiş",
     "ılık", "soğuk", "kaynar", "kaynamış", "sıcak", "kadar", "yeteri", "yeterince", "biraz",
-    "bolca", "az", "tepeleme", "silme", "dolusu", "ya", "da", "ile", "için",
+    "bolca", "az", "tepeleme", "silme", "dolusu", "ya", "da", "ile", "için", "bi",
 ]
 OLCU_DESENI = re.compile(
     r"\b(" + "|".join(sorted(map(re.escape, OLCU_VE_TARIF_KELIMELERI), key=len, reverse=True)) + r")\b"
@@ -98,6 +100,19 @@ EKLER = ["leri", "ları", "ler", "lar", "sı", "si", "su", "sü", "nı", "ni", "
 
 # Bir "malzeme" bu kadar kelimeden uzunsa malzeme değil açıklama/nottur
 EN_FAZLA_KELIME = 3
+
+# Nadir bir ad ("doğal kesme makarna") silinmeden önce sondaki kelimelere geri çekilir
+# ("kesme makarna" → "makarna"); hedef en az bu kadar tarifte geçmelidir.
+GERI_CEKILME_MIN_FREKANS = 30
+# Geri çekilmede hedef olamayacak sık ama malzeme olmayan adlar (ek, sıfat, not, mutfak gereci)
+GERI_CEKILME_YASAK = {
+    "suyu", "sosu", "içi", "hamuru", "üzerine", "sarısı üzerine", "ölçüsü", "kırmızı", "yeşil", "sarı",
+    "taze", "kuru", "sütlü", "sıvı", "göbek", "but", "cam", "kürdan", "salamura", "kabartma", "bitter",
+    "yağlı kağıt", "buzdolabı poşeti", "fırın poşeti", "istediğiniz baharatlar", "sapı", "kabuğu",
+    "rendesi", "yaprağı", "tozu", "unu", "yağı",
+    # Bozuk yazımlar: yasaklanınca bir sonraki kelimeye ("su", "karabiber") geri çekilir
+    "su su", "un un", "er karabiber", "dış sarımsak", "bağ maydanoz", "bağ roka", "kıyım maydanoz",
+}
 
 # ---------------------------------------------------------------------------
 # Kategori kuralları
@@ -346,15 +361,39 @@ def yinelenenleri_temizle(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def malzemeleri_standartlastir(df: pd.DataFrame, min_frekans: int = 0) -> pd.DataFrame:
+def geri_cekilme_haritasi(sayac: Counter, min_frekans: int, hedef_esik: int) -> dict:
+    """Nadir adları (< min_frekans) sondaki kelimelerinden ilk sık (>= hedef_esik) ve
+    yasak olmayan ada eşler: 'doğal kesme makarna' → 'kesme makarna' ya da 'makarna'."""
+    harita = {}
+    for ad, adet in sayac.items():
+        if adet >= min_frekans:
+            continue
+        kelimeler = ad.split()
+        for i in range(1, len(kelimeler)):
+            hedef = " ".join(kelimeler[i:])
+            hedef = ESANLAMLILAR.get(hedef, hedef)      # "yemek limon suyu" → "limon suyu" → "limon"
+            if hedef not in GERI_CEKILME_YASAK and sayac.get(hedef, 0) >= hedef_esik:
+                harita[ad] = hedef
+                break
+    return harita
+
+
+def malzemeleri_standartlastir(df: pd.DataFrame, min_frekans: int = 0, hedef_esik: int = 0) -> pd.DataFrame:
     """Malzeme adlarını standartlaştırır. min_frekans: bir malzeme en az bu kadar tarifte
-    geçmiyorsa (yazım hatası, nadir ürün) model özelliklerinden çıkarılır. 0 = otomatik."""
+    geçmiyorsa (yazım hatası, nadir ürün) önce sondaki kelimelerine geri çekilir, sık bir ada
+    ulaşamazsa model özelliklerinden çıkarılır. hedef_esik: geri çekilme hedefinin en az
+    frekansı. 0 = otomatik."""
     listeler = df["ingredients"].map(malzeme_listesi_cikar)
     listeler = ekleri_birlestir(listeler)
 
     if min_frekans == 0:
         min_frekans = 1 if len(df) < 1000 else 3
+    if hedef_esik == 0:
+        hedef_esik = max(min_frekans, GERI_CEKILME_MIN_FREKANS if len(df) >= 1000 else 0)
     sayac = Counter(m for l in listeler for m in l)
+    harita = geri_cekilme_haritasi(sayac, min_frekans, hedef_esik)
+    if harita:
+        listeler = listeler.map(lambda l: list(dict.fromkeys(harita.get(m, m) for m in l)))
     gecerli = {m for m, n in sayac.items() if n >= min_frekans}
     df = df.copy()
     df["ingredient_list"] = listeler.map(lambda l: [m for m in l if m in gecerli])
@@ -362,7 +401,8 @@ def malzemeleri_standartlastir(df: pd.DataFrame, min_frekans: int = 0) -> pd.Dat
     once = len(df)
     df = df[df["ingredient_list"].map(len) >= 2]   # 2'den az malzemeli tarifler hatalı sayılır
     print(f"[5] Malzemeler standartlaştırıldı: {len(sayac)} farklı ad → {len(gecerli)} malzeme "
-          f"(en az {min_frekans} tarifte geçenler). Hatalı tarif silindi: {once - len(df)}")
+          f"(en az {min_frekans} tarifte geçenler; {len(harita)} nadir ad sondaki kelimelerine "
+          f"geri çekildi). Hatalı tarif silindi: {once - len(df)}")
     df["ingredients_clean"] = df["ingredient_list"].map(lambda l: "|".join(l))
     return df
 

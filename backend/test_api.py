@@ -94,8 +94,9 @@ def testler(klasor):
     r = c.post("/api/recommend", json={"ingredients": ["yumurta", "domates", "biber"], "k": 3})
     kontrol("öneri döner", r.status_code == 200 and r.json["count"] > 0)
     kontrol("ilk öneri Menemen", r.json["recommendations"][0]["name"] == "Menemen")
-    kontrol("eksik malzeme ve favori alanı var",
-            {"missing", "matched", "is_favorite"} <= set(r.json["recommendations"][0]))
+    kontrol("eksik malzeme, temel malzeme ve favori alanı var",
+            {"missing", "matched", "basic", "is_favorite"} <= set(r.json["recommendations"][0])
+            and "tuz" in r.json["recommendations"][0]["basic"])
     r = c.post("/api/recommend", json={"ingredients": ["yumurta", "süt", "un"], "category": "Tatlı"})
     kontrol("kategoriye göre öneri", all(o["category"] == "Tatlı" for o in r.json["recommendations"]))
     kontrol("boş liste 400", c.post("/api/recommend", json={"ingredients": []}).status_code == 400)

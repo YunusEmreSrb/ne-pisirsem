@@ -8,12 +8,13 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+from collections import Counter
 
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clean_data import (ORNEK_VERI, adimlari_duzenle, eksikleri_temizle, ekleri_birlestir,
-                        html_duzelt, kategori_duzenle, kategori_tahmin_et, malzeme_adini_temizle,
+                        geri_cekilme_haritasi, html_duzelt, kategori_duzenle, kategori_tahmin_et, malzeme_adini_temizle,
                         malzeme_listesi_cikar, malzemeleri_standartlastir, sutunlari_duzenle,
                         temizle, turkce_kucuk_harf, yinelenenleri_temizle)
 from import_to_sqlite import aktar, dogrula
@@ -142,6 +143,23 @@ def test_nadir_malzemeler_modelden_cikarilir():
                        "instructions": ["…"] * 3})
     sonuc = malzemeleri_standartlastir(df, min_frekans=2)
     assert "safran" not in "|".join(sonuc["ingredients_clean"])
+
+
+def test_nadir_ad_sondaki_kelimelere_geri_cekilir():
+    df = pd.DataFrame({"name": ["a", "b", "c"], "category": ["x"] * 3,
+                       "ingredients": ["2. 5 su bardağı doğal kesme makarna\nsarımsak\nmakarna",
+                                       "makarna\nsarımsak", "makarna\nsarımsak"],
+                       "instructions": ["…"] * 3})
+    sonuc = malzemeleri_standartlastir(df, min_frekans=2)
+    assert sonuc["ingredient_list"].iloc[0] == ["makarna", "sarımsak"]   # tekrar tekillendi
+
+
+def test_geri_cekilme_ara_ad_ve_yasak_hedef():
+    sayac = Counter({"doğal kesme makarna": 1, "kesme makarna": 40, "makarna": 900,
+                     "maydanozun sapı": 1, "sapı": 50, "nadir ürün": 1})
+    harita = geri_cekilme_haritasi(sayac, min_frekans=3, hedef_esik=30)
+    assert harita == {"doğal kesme makarna": "kesme makarna"}   # 'sapı' yasak, 'ürün' yok
+    assert malzeme_adini_temizle("bi miktar kimyon") == "kimyon"
 
 
 def test_ornek_veri_ve_sqlite_aktarimi():

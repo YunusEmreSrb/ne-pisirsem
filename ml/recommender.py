@@ -145,6 +145,8 @@ class TarifOnerici:
                 "match_ratio": round(len(gereken & kullanici) / max(len(gereken), 1), 3),
                 "matched": sorted(gereken & kullanici),
                 "missing": sorted(gereken - kullanici),
+                # Puanlamaya katılmayan, evde var sayılan malzemeler (kartta ayrı satırda gösterilir)
+                "basic": sorted(TEMEL_MALZEMELER.intersection(tarif["ingredients_clean"].split("|"))),
             })
         return sonuc
 

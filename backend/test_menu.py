@@ -52,7 +52,7 @@ def testler(klasor):
     with contextlib.redirect_stdout(io.StringIO()):
         r = c.post("/api/menu-plan", json={"ingredients": secim})
     kontrol("200 döner, 7 gün", r.status_code == 200 and len(r.json["days"]) == 7)
-    kontrol("gün alanları tam", {"day", "day_name", "recipe", "from_home", "reused", "to_buy"} <= set(r.json["days"][0]))
+    kontrol("gün alanları tam", {"day", "day_name", "recipe", "from_home", "reused", "to_buy", "basic"} <= set(r.json["days"][0]))
     kontrol("özet ve alışveriş listesi var", r.json["summary"]["new_ingredients"] == len(r.json["shopping_list"]))
     kontrol("tasarruf ≥ 0", r.json["summary"]["saved_ingredients"] >= 0)
     kontrol("tarifler veritabanındakiyle aynı", all(
