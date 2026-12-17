@@ -3,6 +3,7 @@ Sorumlu: Yunus Emre Sarıbacak"""
 import contextlib
 import io
 import os
+import shutil
 import sys
 import tempfile
 
@@ -14,8 +15,8 @@ from recommender import TarifOnerici
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "preprocessing"))
 from clean_data import ORNEK_VERI, temizle
 
-with contextlib.redirect_stdout(io.StringIO()):
-    DF = temizle(ORNEK_VERI, os.path.join(tempfile.mkdtemp(), "ornek_temiz.csv"))
+with contextlib.redirect_stdout(io.StringIO()), tempfile.TemporaryDirectory() as _gecici:
+    DF = temizle(ORNEK_VERI, os.path.join(_gecici, "ornek_temiz.csv"))
 MODEL = TarifOnerici().egit(DF)
 
 
@@ -54,9 +55,11 @@ def test_kategori_filtresi():
 
 
 def test_kaydet_yukle():
-    yol = os.path.join(tempfile.mkdtemp(), "model.joblib")
+    gecici = tempfile.mkdtemp()
+    yol = os.path.join(gecici, "model.joblib")
     MODEL.kaydet(yol)
     yuklenen = TarifOnerici.yukle(yol)
+    shutil.rmtree(gecici)
     girdi = ["kıyma", "patates", "soğan"]
     assert yuklenen.oner(girdi) == MODEL.oner(girdi)
     assert yuklenen.bir_malzeme_daha(girdi) == MODEL.bir_malzeme_daha(girdi)
@@ -151,7 +154,8 @@ def test_daha_fazla_oneri():
 def test_ayar_dosyasi_okunur():
     import json
     from recommender import en_iyi_ayarlar
-    yol = os.path.join(tempfile.mkdtemp(), "ayar.json")
+    gecici = tempfile.mkdtemp()
+    yol = os.path.join(gecici, "ayar.json")
     assert en_iyi_ayarlar(yol=yol)["agirlik"] == "ikili"                  # dosya yoksa varsayılan
     with open(yol, "w") as f:
         json.dump({"metrik": "cosine", "agirlik": "tfidf", "n_komsu": 15}, f)
@@ -159,6 +163,7 @@ def test_ayar_dosyasi_okunur():
     with open(yol, "w") as f:
         json.dump({"metrik": "jaccard", "agirlik": "ikili"}, f)
     assert en_iyi_ayarlar(70000, yol=yol)["metrik"] == "cosine"           # büyük veride jaccard yok
+    shutil.rmtree(gecici)
 
 
 def test_degerlendirme_calisir():

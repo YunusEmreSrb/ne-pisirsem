@@ -31,9 +31,10 @@ Kullanım:
 import os
 import sys
 
-ML_DIZINI = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, ML_DIZINI)
-from recommender import TEMEL_MALZEMELER  # noqa: E402
+# "python ml/menu_planlayici.py" ile doğrudan çalıştırıldığında da ml/ ve preprocessing/ paketleri bulunsun
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from ml.recommender import TEMEL_MALZEMELER  # noqa: E402
+from preprocessing.clean_data import turkce_kucuk_harf  # noqa: E402
 
 GUN_ADLARI = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 
@@ -55,24 +56,27 @@ def aday_tarifler(model, malzemeler, aday_sayisi=200, kategori_basina=30,
                   haric_kategoriler=VARSAYILAN_HARIC):
     """KNN ile kullanıcının malzemelerine en çok benzeyen tarifler (menüye uygun olanlar).
     Liste genel benzerlik sırasıyla başlar (taban çizgisi bu sırayı kullanır), ardından
-    her kategoriden en benzer tarifler eklenir; böylece tek kategoriye sıkışılmaz."""
+    her kategoriden en benzer tarifler eklenir; böylece tek kategoriye sıkışılmaz.
+    Genel benzerlik listesinden gelen adaylar "genel": True ile işaretlenir."""
     oneriler = list(model.oner(malzemeler, k=aday_sayisi))
+    genel_sayisi = len(oneriler)
     for kategori in sorted(model.kategori_knn):
         if kategori not in haric_kategoriler and kategori != "Diğer":
             oneriler += model.oner(malzemeler, k=kategori_basina, kategori=kategori)
     adaylar, gorulen_adlar = [], set()
-    for oneri in oneriler:
+    for sira, oneri in enumerate(oneriler):
         if oneri["category"] in haric_kategoriler:
             continue
         gerekli = set(oneri["matched"]) | set(oneri["missing"])
         if len(gerekli) < EN_AZ_MALZEME:
             continue
-        ad = oneri["name"].strip().lower()
+        ad = turkce_kucuk_harf(oneri["name"].strip())
         if ad in gorulen_adlar:                    # aynı adlı tarifin iki farklı versiyonu
             continue
         gorulen_adlar.add(ad)
         adaylar.append({"id": oneri["id"], "name": oneri["name"], "category": oneri["category"],
-                        "similarity": oneri["similarity"], "malzemeler": gerekli})
+                        "similarity": oneri["similarity"], "malzemeler": gerekli,
+                        "genel": sira < genel_sayisi})
     return adaylar
 
 
@@ -99,8 +103,7 @@ def haftalik_menu(model, malzemeler, gun_sayisi=7, farkli_kategori=True,
     evdekiler = set(model.normalize(malzemeler)) - TEMEL_MALZEMELER
     adaylar = aday_tarifler(model, malzemeler, aday_sayisi, haric_kategoriler=haric_kategoriler)
     # Taban çizgisi için sadece genel benzerlik sırasındaki adaylar (kategori ekleri hariç)
-    genel_idler = {o["id"] for o in model.oner(malzemeler, k=aday_sayisi)}
-    genel_sira = [a for a in adaylar if a["id"] in genel_idler]
+    genel_sira = [a for a in adaylar if a["genel"]]
     if not adaylar:
         return {"days": [], "shopping_list": [], "summary": None}
 
@@ -154,7 +157,7 @@ def haftalik_menu(model, malzemeler, gun_sayisi=7, farkli_kategori=True,
 
 if __name__ == "__main__":
     import pandas as pd
-    from recommender import VERI_YOLU, TarifOnerici
+    from ml.recommender import VERI_YOLU, TarifOnerici
 
     secim = sys.argv[1:] or ["yumurta", "domates", "peynir", "patates", "soğan", "un"]
     model = TarifOnerici().egit(pd.read_csv(VERI_YOLU))

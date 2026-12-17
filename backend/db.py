@@ -18,13 +18,20 @@ SEMA_YOLU = os.path.join(BACKEND_DIZINI, "schema.sql")
 CSV_YOLU = os.path.join(PROJE_KOKU, "data", "processed", "recipes_clean.csv.gz")
 
 sys.path.insert(0, PROJE_KOKU)
+from preprocessing.clean_data import turkce_kucuk_harf  # noqa: E402
+
+# SQLite INTEGER 64 bitliktir; bu aralık dışındaki id'ler hiçbir kayda karşılık gelmez.
+SQLITE_EN_KUCUK, SQLITE_EN_BUYUK = -2**63, 2**63 - 1
 
 
 def tr_kucuk(metin):
     """SQLite'ın LOWER/LIKE fonksiyonları Türkçe harfleri (Ç, Ş, İ…) küçültmez."""
-    if metin is None:
-        return None
-    return str(metin).replace("I", "ı").replace("İ", "i").lower()
+    return None if metin is None else turkce_kucuk_harf(metin)
+
+
+def id_gecerli(tarif_id: int) -> bool:
+    """SQLite'a bağlanabilecek bir tam sayı mı? (Daha büyüğü sorguda OverflowError verir.)"""
+    return SQLITE_EN_KUCUK <= tarif_id <= SQLITE_EN_BUYUK
 
 
 def baglanti_al(db_yolu: str = DB_YOLU) -> sqlite3.Connection:
@@ -95,6 +102,8 @@ def tarifleri_getir(conn, arama: str = "", kategori: str = "", limit: int = 20, 
 
 
 def tarif_getir(conn, tarif_id: int):
+    if not id_gecerli(tarif_id):
+        return None
     s = conn.execute(f"SELECT *, {FAVORI_SUTUNU} FROM recipes WHERE id = ?", (tarif_id,)).fetchone()
     return tarif_satirini_sozluge_cevir(s) if s else None
 
@@ -154,6 +163,8 @@ def favori_ekle(conn, tarif_id: int) -> bool:
 
 
 def favori_sil(conn, tarif_id: int) -> bool:
+    if not id_gecerli(tarif_id):
+        return False
     cur = conn.execute("DELETE FROM favorites WHERE recipe_id = ?", (tarif_id,))
     conn.commit()
     return cur.rowcount > 0

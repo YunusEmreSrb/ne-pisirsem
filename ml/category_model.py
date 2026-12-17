@@ -78,7 +78,7 @@ def ozellik_cikarici(ad_kullan: bool = True) -> ColumnTransformer:
 def modeller(rf_agac: int = 150) -> dict:
     return {
         "Naive Bayes": ComplementNB(alpha=0.3),
-        "Logistic Regression": LogisticRegression(max_iter=2000, C=5.0, class_weight="balanced"),
+        "Logistic Regression": LogisticRegression(max_iter=2000, alpha=0.2, class_weight="balanced"),  # alpha = 1/C (C=5)
         "Random Forest": RandomForestClassifier(n_estimators=rf_agac, class_weight="balanced_subsample",
                                                 min_samples_leaf=2, n_jobs=-1, random_state=TOHUM),
     }

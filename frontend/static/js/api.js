@@ -57,11 +57,11 @@ const Secim = {
 // Her evde var sayılan, eksik listesinde gösterilmeyen malzemeler (modelle aynı)
 const TEMEL_MALZEMELER = new Set(["tuz", "su", "karabiber"]);
 
-// XSS'e karşı metni güvenli hale getirir (innerHTML kullanırken)
+// XSS'e karşı metni güvenli hale getirir (innerHTML kullanırken). Tırnaklar da kaçırıldığı için
+// öznitelik değerlerinde (data-m="…", value="…") de kullanılabilir; tarayıcı okurken geri çözer.
+const HTML_KACIS = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 function guvenli(metin) {
-  const d = document.createElement("div");
-  d.textContent = metin ?? "";
-  return d.innerHTML;
+  return String(metin ?? "").replace(/[&<>"']/g, (c) => HTML_KACIS[c]);
 }
 
 // Ekranın altında kısa süreli bilgi mesajı gösterir

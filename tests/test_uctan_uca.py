@@ -4,7 +4,9 @@ Sonuçları önceden bilinen örnek veriyle (data/raw/sample_recipes.csv) çalı
 büyük veri setine ve gerçek veritabanı / model dosyalarına dokunmaz.
 Ortak sorumluluk (tüm ekip). Çalıştırma (proje kökünden): python tests/test_uctan_uca.py
 """
+import atexit
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -23,6 +25,7 @@ def calistir(*komut):
 
 def main():
     gecici = tempfile.mkdtemp()
+    atexit.register(shutil.rmtree, gecici, ignore_errors=True)   # Windows'ta açık kalan DB silmeyi engellemesin
     csv = os.path.join(gecici, "recipes_clean.csv")
     vt = os.path.join(gecici, "test.db")
 

@@ -12,9 +12,11 @@ import sys
 import threading
 
 from flask import Flask, abort, g, jsonify, render_template, request
+from flask.helpers import get_debug_flag
 from werkzeug.exceptions import HTTPException
 
 import db
+from dogrulama import json_govdesi, malzeme_listesi, tam_sayi
 
 PROJE_KOKU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, PROJE_KOKU)
@@ -28,6 +30,7 @@ app.json.ensure_ascii = False      # Türkçe karakterler JSON'da düzgün gör�
 app.config["DB_YOLU"] = db.DB_YOLU
 app.config["CSV_YOLU"] = db.CSV_YOLU
 app.config["MODEL_YOLU"] = os.path.join(PROJE_KOKU, "ml", "model", "knn_model.joblib")
+app.config["MAX_CONTENT_LENGTH"] = 64 * 1024      # daha büyük istek gövdeleri 413 ile reddedilir
 
 _model = None
 _model_kilit = threading.Lock()
@@ -85,14 +88,6 @@ def hata(mesaj, kod=400):
     return jsonify({"error": mesaj}), kod
 
 
-def sayi_al(ad, varsayilan, en_az, en_cok):
-    deger = request.args.get(ad, varsayilan)
-    try:
-        return max(en_az, min(int(deger), en_cok))
-    except (TypeError, ValueError):
-        abort(400, description=f"'{ad}' bir sayı olmalıdır")
-
-
 # ------------------- Hata yönetimi -------------------
 
 @app.errorhandler(HTTPException)
@@ -145,8 +140,8 @@ def tarif_sayfasi(tarif_id):
 def api_tarifler():
     """Tarif listeleme + yemek adına göre arama + kategori filtreleme.
     Örnek: /api/recipes?q=çorba&category=Çorba&limit=10&offset=0"""
-    limit = sayi_al("limit", 20, 1, 100)
-    offset = sayi_al("offset", 0, 0, 10**9)
+    limit = tam_sayi("limit", 20, 1, 100)
+    offset = tam_sayi("offset", 0, 0, 10**9)
     toplam, tarifler = db.tarifleri_getir(
         get_db(),
         arama=request.args.get("q", "").strip(),
@@ -176,7 +171,7 @@ def api_malzemeler():
     q = db.tr_kucuk(request.args.get("q", "").strip())
     if q:
         malzemeler = [m for m in malzemeler if q in m["name"]]
-    limit = sayi_al("limit", 0, 0, 100000)
+    limit = tam_sayi("limit", 0, 0, 100000)
     if limit:
         malzemeler = malzemeler[:limit]
     if request.args.get("counts") == "1":
@@ -194,16 +189,9 @@ def api_istatistik():
 @app.post("/api/recommend")
 def api_oneri():
     """Gövde: {"ingredients": ["yumurta", "domates"], "k": 5, "category": ""}"""
-    veri = request.get_json(silent=True) or {}
-    malzemeler = veri.get("ingredients")
-    if not isinstance(malzemeler, list) or not malzemeler or not all(isinstance(m, str) for m in malzemeler):
-        return hata("'ingredients' boş olmayan bir metin listesi olmalıdır")
-    if len(malzemeler) > 50:
-        return hata("En fazla 50 malzeme seçilebilir")
-    try:
-        k = max(1, min(int(veri.get("k", 5)), 100))      # "daha fazla öneri" için en fazla 100
-    except (TypeError, ValueError):
-        return hata("'k' bir sayı olmalıdır")
+    veri = json_govdesi()
+    malzemeler = malzeme_listesi(veri)
+    k = tam_sayi("k", 5, 1, 100, veri)                 # "daha fazla öneri" için en fazla 100
     kategori = str(veri.get("category") or "").strip()
 
     sonuclar = get_model().oner(malzemeler, k=k, kategori=kategori)
@@ -216,7 +204,7 @@ def api_oneri():
 @app.get("/api/recipes/<int:tarif_id>/similar")
 def api_benzer_tarifler(tarif_id):
     """Bir tarife malzeme olarak en çok benzeyen tarifler (KNN). ?k=6"""
-    k = sayi_al("k", 6, 1, 20)
+    k = tam_sayi("k", 6, 1, 20)
     benzerler = get_model().benzer_tarifler(tarif_id, k=k)
     if benzerler is None:
         return hata("Tarif bulunamadı", 404)
@@ -230,15 +218,10 @@ def api_benzer_tarifler(tarif_id):
 def api_yapilabilir():
     """Elindeki malzemelerle eksiksiz yapılabilecek tarifler, sayfa sayfa.
     Gövde: {"ingredients": ["yumurta", "domates"], "limit": 20, "offset": 0}"""
-    veri = request.get_json(silent=True) or {}
-    malzemeler = veri.get("ingredients")
-    if not isinstance(malzemeler, list) or not malzemeler or not all(isinstance(m, str) for m in malzemeler):
-        return hata("'ingredients' boş olmayan bir metin listesi olmalıdır")
-    try:
-        limit = max(1, min(int(veri.get("limit", 20)), 100))
-        offset = max(0, int(veri.get("offset", 0)))
-    except (TypeError, ValueError):
-        return hata("'limit' ve 'offset' sayı olmalıdır")
+    veri = json_govdesi()
+    malzemeler = malzeme_listesi(veri)
+    limit = tam_sayi("limit", 20, 1, 100, veri)
+    offset = tam_sayi("offset", 0, 0, 10**9, veri)
     sonuc = get_model().yapilabilir_tarifler(malzemeler, limit=limit, offset=offset)
     favoriler = db.favori_idleri(get_db())
     for t in sonuc["recipes"]:
@@ -251,16 +234,9 @@ def api_bir_malzeme_daha():
     """'Bir malzeme daha alsan…' önerisi. Gövde: {"ingredients": ["yumurta", "domates"], "k": 5}
     Yanıt: {"makeable_now": 3, "suggestions": [{"ingredient": "peynir", "complete": 12, "almost": 40,
             "examples": [{"id": 5, "name": "…"}]}]}"""
-    veri = request.get_json(silent=True) or {}
-    malzemeler = veri.get("ingredients")
-    if not isinstance(malzemeler, list) or not malzemeler or not all(isinstance(m, str) for m in malzemeler):
-        return hata("'ingredients' boş olmayan bir metin listesi olmalıdır")
-    if len(malzemeler) > 50:
-        return hata("En fazla 50 malzeme seçilebilir")
-    try:
-        k = max(1, min(int(veri.get("k", 5)), 10))
-    except (TypeError, ValueError):
-        return hata("'k' bir sayı olmalıdır")
+    veri = json_govdesi()
+    malzemeler = malzeme_listesi(veri)
+    k = tam_sayi("k", 5, 1, 10, veri)
     return jsonify(get_model().bir_malzeme_daha(malzemeler, k=k))
 
 
@@ -273,11 +249,7 @@ def api_favoriler():
 
 @app.post("/api/favorites")
 def api_favori_ekle():
-    veri = request.get_json(silent=True) or {}
-    try:
-        tarif_id = int(veri.get("recipe_id"))
-    except (TypeError, ValueError):
-        return hata("Geçerli bir 'recipe_id' gönderilmelidir")
+    tarif_id = tam_sayi("recipe_id", None, veri=json_govdesi())
     if db.tarif_getir(get_db(), tarif_id) is None:
         return hata("Tarif bulunamadı", 404)
     yeni = db.favori_ekle(get_db(), tarif_id)
@@ -309,6 +281,7 @@ def modeli_arka_planda_hazirla():
 
 if __name__ == "__main__":
     db.veritabanini_hazirla(app.config["DB_YOLU"], app.config["CSV_YOLU"])
-    if os.environ.get("WERKZEUG_RUN_MAIN") == "true":     # debug modunda sadece asıl süreçte
+    debug = get_debug_flag()                               # FLASK_DEBUG=1 ile açılır, varsayılan kapalı
+    if not debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":   # debug'da sadece asıl süreçte
         threading.Thread(target=modeli_arka_planda_hazirla, daemon=True).start()
-    app.run(debug=True)
+    app.run(debug=debug)
