@@ -33,7 +33,7 @@ Python · Pandas · NumPy · Scikit-learn · SciPy (seyrek matris) · Hugging Fa
 
 ## Veri Seti
 
-[Ethosoft/Turkish-Recipe-Corpus](https://huggingface.co/datasets/Ethosoft/Turkish-Recipe-Corpus), `structured` yapılandırması: yemek adı, malzeme listesi, hazırlanış adımları ve kategori bilgisi içeren yaklaşık 74.768 Türkçe tarif. Temizleme sonrası (eksik/yinelenen kayıtlar elenince) veri setinde 71.755 tarif kalır. Lisans: CC BY 4.0 (kaynak gösterilerek kullanılabilir).
+[Ethosoft/Turkish-Recipe-Corpus](https://huggingface.co/datasets/Ethosoft/Turkish-Recipe-Corpus), `structured` yapılandırması: yemek adı, malzeme listesi, hazırlanış adımları ve kategori bilgisi içeren yaklaşık 74.768 Türkçe tarif. Temizleme sonrası (eksik/yinelenen kayıtlar elenince) veri setinde 71.756 tarif kalır. Lisans: CC BY 4.0 (kaynak gösterilerek kullanılabilir).
 
 ```python
 from datasets import load_dataset

@@ -19,7 +19,7 @@ import category_model as km
 HAVUZ = {
     "Tatlı": (["un", "şeker", "yumurta", "süt", "kakao", "vanilya", "tereyağı", "irmik"], ["Kek", "Kurabiye", "Revani"]),
     "Çorba": (["mercimek", "soğan", "havuç", "tereyağı", "şehriye", "nane", "pirinç"], ["Çorbası"]),
-    "Et Yemekleri": (["kıyma", "soğan", "biber", "salça", "domates", "patates", "sarımsak"], ["Köfte", "Kebap", "Kavurma"]),
+    "Et Yemekleri": (["kıyma", "soğan", "biber", "domates salçası", "domates", "patates", "sarımsak"], ["Köfte", "Kebap", "Kavurma"]),
     "Salata & Meze": (["domates", "salatalık", "maydanoz", "limon", "zeytinyağı", "yoğurt"], ["Salatası", "Ezme", "Cacık"]),
 }
 

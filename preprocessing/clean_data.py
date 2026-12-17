@@ -276,6 +276,17 @@ def kategori_duzenle(kategori, yemek_adi: str) -> str:
     return kategori_ve_kaynak(kategori, yemek_adi)[0]
 
 
+def standart_ad(m: str) -> str:
+    """Eşanlamlıları uygular; her salça yazımını iki standart ada indirir:
+    'biber' geçen (ve 'domates' geçmeyen) → 'biber salçası', diğerleri ('salça', 'ev salçası',
+    'karışık salça') → 'domates salçası'. 'salçalık domates/biber' sebzedir, dokunulmaz."""
+    m = ESANLAMLILAR.get(m, m)
+    kelimeler = m.split()
+    if any(k.startswith("salça") and not k.startswith("salçalık") for k in kelimeler):
+        return "biber salçası" if "biber" in kelimeler and "domates" not in kelimeler else "domates salçası"
+    return m
+
+
 def malzeme_adini_temizle(ham: str) -> str:
     """'2 adet Kuru Soğan' → 'soğan', 'İnce kıyılmış maydanoz avuç içi kadar' → 'maydanoz'.
     Malzeme olmayan uzun açıklamalar için boş metin döndürür."""
@@ -288,8 +299,7 @@ def malzeme_adini_temizle(ham: str) -> str:
     m = re.sub(r"[^a-zçğıöşüâîû\s]", " ", m)         # noktalama
     m = OLCU_KABI_DESENI.sub(" ", m)                 # "su bardağından", "çay kaşığının"
     m = OLCU_DESENI.sub(" ", m)                      # ölçü ve tarif kelimeleri
-    m = re.sub(r"\s+", " ", m).strip()
-    m = ESANLAMLILAR.get(m, m)
+    m = standart_ad(re.sub(r"\s+", " ", m).strip())
     if not m or len(m) < 2 or len(m.split()) > EN_FAZLA_KELIME:
         return ""
     return m
@@ -412,7 +422,7 @@ def geri_cekilme_haritasi(sayac: Counter, min_frekans: int, hedef_esik: int) -> 
         kelimeler = ad.split()
         for i in range(1, len(kelimeler)):
             hedef = " ".join(kelimeler[i:])
-            hedef = ESANLAMLILAR.get(hedef, hedef)      # "yemek limon suyu" → "limon suyu" → "limon"
+            hedef = standart_ad(hedef)                  # "yemek limon suyu" → "limon suyu" → "limon"
             if hedef not in GERI_CEKILME_YASAK and sayac.get(hedef, 0) >= hedef_esik:
                 harita[ad] = hedef
                 break
