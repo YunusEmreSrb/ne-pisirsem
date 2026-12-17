@@ -75,7 +75,7 @@ def aday_tarifler(model, malzemeler, aday_sayisi=200, kategori_basina=30,
             continue
         gorulen_adlar.add(ad)
         adaylar.append({"id": oneri["id"], "name": oneri["name"], "category": oneri["category"],
-                        "similarity": oneri["similarity"], "malzemeler": gerekli,
+                        "similarity": oneri["similarity"], "malzemeler": gerekli, "basic": oneri["basic"],
                         "genel": sira < genel_sayisi})
     return adaylar
 
@@ -128,6 +128,7 @@ def haftalik_menu(model, malzemeler, gun_sayisi=7, farkli_kategori=True,
             "reused": [{"ingredient": m, "bought_on": alindigi_gun[m]}
                        for m in sorted(en_iyi["malzemeler"] & alinanlar)],
             "to_buy": yeni,
+            "basic": en_iyi["basic"],
         })
         alinanlar |= set(yeni)
         kategori_sayilari[en_iyi["category"]] = kategori_sayilari.get(en_iyi["category"], 0) + 1

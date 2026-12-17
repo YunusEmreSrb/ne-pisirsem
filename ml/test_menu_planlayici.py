@@ -86,7 +86,8 @@ def test_ayni_adli_tarifler_turkce_buyuk_harfle_de_elenir():
         kategori_knn = {}
 
         def oner(self, malzemeler, k, kategori=""):
-            tarif = {"category": "Ana Yemek", "matched": ["kıyma", "soğan"], "missing": ["ekmek"], "similarity": 0.9}
+            tarif = {"category": "Ana Yemek", "matched": ["kıyma", "soğan"], "missing": ["ekmek"],
+                     "basic": ["tuz"], "similarity": 0.9}
             return [dict(tarif, id=1, name="IZGARA KÖFTE"), dict(tarif, id=2, name="ızgara köfte")]
 
     assert [a["id"] for a in aday_tarifler(SahteModel(), ["kıyma"])] == [1]

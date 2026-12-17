@@ -84,7 +84,7 @@ def testler(klasor):
     kontrol("kategoriler gelir", "Çorba" in c.get("/api/categories").json)
     malz = c.get("/api/ingredients?counts=1").json
     kontrol("malzemeler sıklığa göre sıralı gelir", malz[0]["count"] >= malz[-1]["count"] and malz[0]["name"] == "tuz")
-    kontrol("malzeme araması ve limit", set(c.get("/api/ingredients?q=biber").json) == {"biber", "karabiber", "pul biber"}
+    kontrol("malzeme araması ve limit", set(c.get("/api/ingredients?q=biber").json) == {"biber", "karabiber", "pul biber", "biber salçası"}
             and len(c.get("/api/ingredients?limit=5").json) == 5)
     st = c.get("/api/stats").json
     kontrol("istatistik tutarlı", st["recipe_count"] == sum(st["categories"].values()))
@@ -94,8 +94,9 @@ def testler(klasor):
     r = c.post("/api/recommend", json={"ingredients": ["yumurta", "domates", "biber"], "k": 3})
     kontrol("öneri döner", r.status_code == 200 and r.json["count"] > 0)
     kontrol("ilk öneri Menemen", r.json["recommendations"][0]["name"] == "Menemen")
-    kontrol("eksik malzeme ve favori alanı var",
-            {"missing", "matched", "is_favorite"} <= set(r.json["recommendations"][0]))
+    kontrol("eksik malzeme, temel malzeme ve favori alanı var",
+            {"missing", "matched", "basic", "is_favorite"} <= set(r.json["recommendations"][0])
+            and "tuz" in r.json["recommendations"][0]["basic"])
     r = c.post("/api/recommend", json={"ingredients": ["yumurta", "süt", "un"], "category": "Tatlı"})
     kontrol("kategoriye göre öneri", all(o["category"] == "Tatlı" for o in r.json["recommendations"]))
     kontrol("boş liste 400", c.post("/api/recommend", json={"ingredients": []}).status_code == 400)

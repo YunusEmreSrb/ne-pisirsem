@@ -33,7 +33,7 @@ Python · Pandas · NumPy · Scikit-learn · SciPy (seyrek matris) · Hugging Fa
 
 ## Veri Seti
 
-[Ethosoft/Turkish-Recipe-Corpus](https://huggingface.co/datasets/Ethosoft/Turkish-Recipe-Corpus), `structured` yapılandırması: yemek adı, malzeme listesi, hazırlanış adımları ve kategori bilgisi içeren yaklaşık 74.768 Türkçe tarif. Temizleme sonrası (eksik/yinelenen kayıtlar elenince) veri setinde 71.284 tarif kalır. Lisans: CC BY 4.0 (kaynak gösterilerek kullanılabilir).
+[Ethosoft/Turkish-Recipe-Corpus](https://huggingface.co/datasets/Ethosoft/Turkish-Recipe-Corpus), `structured` yapılandırması: yemek adı, malzeme listesi, hazırlanış adımları ve kategori bilgisi içeren yaklaşık 74.768 Türkçe tarif. Temizleme sonrası (eksik/yinelenen kayıtlar elenince) veri setinde 71.756 tarif kalır. Lisans: CC BY 4.0 (kaynak gösterilerek kullanılabilir).
 
 ```python
 from datasets import load_dataset
@@ -99,7 +99,7 @@ Testler yalnızca `requirements.txt` paketleriyle çalışır (küçük örnek v
 
 ### Model 1 – KNN tarif öneri modeli (`ml/recommender.py`)
 
-1. **Özellik çıkarımı:** Her tarifin standartlaştırılmış malzeme listesi `MultiLabelBinarizer` ile 0/1 vektörüne çevrilir (multi-hot). Tuz, su ve karabiber dışarıda bırakılır, nadir malzemeler (3'ten az tarifte geçen) elenir. 74 bin tarif × binlerce malzeme için **seyrek (sparse) matris** kullanılır.
+1. **Özellik çıkarımı:** Her tarifin standartlaştırılmış malzeme listesi `MultiLabelBinarizer` ile 0/1 vektörüne çevrilir (multi-hot). Tuz, su ve karabiber puanlamaya katılmaz (kartlarda "Temel malzemeler (evde var sayıldı)" satırında gösterilir). Nadir malzemeler (3'ten az tarifte geçen) önce sondaki kelimelerine geri çekilir ("doğal kesme makarna" → "makarna"); sık bir ada ulaşamayanlar elenir. 74 bin tarif × binlerce malzeme için **seyrek (sparse) matris** kullanılır.
 2. **Ağırlıklandırma:** İkili (0/1) ya da **TF-IDF**. TF-IDF'te "un, şeker" gibi her yerde geçen malzemeler az, "safran" gibi ayırt edici malzemeler çok ağırlık alır.
 3. **Model:** Scikit-learn `NearestNeighbors` (KNN). Kategoriye göre öneri için her kategoriye ayrı bir KNN kurulur.
 4. **Öneri:** Kullanıcının seçtiği malzemeler aynı vektör uzayına taşınır, en yakın *k* tarif bulunur, benzerliğe ve eksik malzeme sayısına göre sıralanır.
